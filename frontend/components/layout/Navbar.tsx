@@ -18,7 +18,7 @@ export default function Navbar() {
 
   if (mobileSearch) {
     return (
-      <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-yt-bg flex items-center px-2 gap-2">
+      <header className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center px-2 gap-2" style={{background:"rgba(15,15,15,0.95)", backdropFilter:"blur(12px)", borderBottom:"1px solid rgba(255,255,255,0.06)"}}>
         <button onClick={() => setMobileSearch(false)} className="p-2 rounded-full hover:bg-yt-hover">
           <ChevronLeft size={20} className="text-yt-sub" />
         </button>
@@ -43,7 +43,7 @@ export default function Navbar() {
   }
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-yt-bg flex items-center px-4 gap-4">
+    <header className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center px-4 gap-4" style={{background:"rgba(15,15,15,0.95)", backdropFilter:"blur(12px)", borderBottom:"1px solid rgba(255,255,255,0.06)"}}>
       {/* Logo */}
       <Link href="/" className="flex items-center gap-1.5 shrink-0 mr-2">
         <svg width="32" height="22" viewBox="0 0 32 22" fill="none" xmlns="http://www.w3.org/2000/svg">
