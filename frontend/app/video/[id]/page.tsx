@@ -8,13 +8,12 @@ import { useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import {
   ThumbsUp, Share2, ExternalLink, CheckCircle,
-  MessageSquare, Send, Eye, Bell, Flag, ChevronDown, ChevronUp
+  MessageSquare, Send, Eye, Bell, Flag, ChevronDown, ChevronUp,
 } from "lucide-react";
 import { getVideo, likeVideo, getComments, postComment, trackAffiliate } from "@/lib/api";
 import { formatDistanceToNow } from "date-fns";
 import toast from "react-hot-toast";
 
-// Demo video data — used when the DB has no real content yet
 const DEMO_VIDEOS: Record<string, any> = Object.fromEntries(
   Array.from({ length: 12 }, (_, i) => [
     `demo-${i}`,
@@ -98,240 +97,288 @@ export default function VideoPage() {
   }
 
   if (isLoading && !isDemo) return (
-    <div className="px-4 md:px-6 py-4 max-w-[1400px] mx-auto animate-pulse">
-      <div className="aspect-video rounded-xl bg-kw-elevated mb-4" />
-      <div className="h-6 bg-kw-elevated rounded w-2/3 mb-2" />
-      <div className="h-4 bg-kw-elevated rounded w-1/3" />
+    <div className="max-w-[1400px] mx-auto px-4 py-4 animate-pulse">
+      <div className="aspect-video rounded-xl bg-yt-surface mb-4" />
+      <div className="h-6 bg-yt-surface rounded w-2/3 mb-3" />
+      <div className="h-4 bg-yt-surface rounded w-1/3" />
     </div>
   );
 
-  if (!video) return <div className="p-8 text-kw-muted text-center">Video not found.</div>;
+  if (!video) return (
+    <div className="flex items-center justify-center min-h-[60vh] text-yt-sub">
+      Video not found.
+    </div>
+  );
 
   return (
-    <div className="px-4 md:px-6 py-4 max-w-[1400px] mx-auto">
-      <div className="flex flex-col xl:flex-row gap-6">
-        {/* Left: player + info */}
-        <div className="flex-1 min-w-0">
-          {/* Player */}
-          <div className="rounded-xl overflow-hidden bg-black aspect-video mb-4">
-            <MuxPlayer
-              playbackId={video.mux_playback_id}
-              metadata={{ video_title: video.title }}
-              style={{ width: "100%", height: "100%" }}
-              accentColor="#53FC18"
-            />
-          </div>
+    <div className="bg-yt-bg min-h-screen">
+      <div className="max-w-[1400px] mx-auto px-4 md:px-6 py-4">
+        <div className="flex flex-col xl:flex-row gap-6">
 
-          {/* Title */}
-          <h1 className="text-lg md:text-xl font-bold text-kw-white mb-3 leading-snug">{video.title}</h1>
+          {/* ── Left column ── */}
+          <div className="flex-1 min-w-0">
 
-          {/* Action bar */}
-          <div className="flex flex-wrap items-center gap-2 mb-4 pb-4 border-b border-kw-border">
-            <span className="flex items-center gap-1.5 text-sm text-kw-muted">
-              <Eye size={15} /> {(video.views || 0).toLocaleString()} views
-            </span>
-            <span className="text-kw-border">•</span>
-            <span className="text-sm text-kw-muted">
-              {formatDistanceToNow(new Date(video.created_at), { addSuffix: true })}
-            </span>
-            {video.category && (
-              <>
-                <span className="text-kw-border">•</span>
-                <Link href={`/search?category=${video.category}`} className="text-sm text-kw-green font-medium hover:underline">
-                  {video.category}
-                </Link>
-              </>
-            )}
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                onClick={() => !isDemo && likeMut.mutate()}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border transition-all ${
-                  video.user_liked
-                    ? "bg-kw-green/10 border-kw-green text-kw-green"
-                    : "bg-kw-elevated border-kw-border text-kw-white hover:bg-kw-hover"
-                }`}
-              >
-                <ThumbsUp size={15} className={video.user_liked ? "fill-kw-green" : ""} />
-                {(video.likes || 0).toLocaleString()}
-              </button>
-              <button
-                onClick={() => { navigator.clipboard.writeText(window.location.href); toast.success("Link copied!"); }}
-                className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-kw-elevated border border-kw-border text-kw-white hover:bg-kw-hover transition-colors"
-              >
-                <Share2 size={15} /> Share
-              </button>
-              <button className="w-9 h-9 rounded-full bg-kw-elevated border border-kw-border flex items-center justify-center hover:bg-kw-hover transition-colors text-kw-muted">
-                <Flag size={15} />
-              </button>
+            {/* Player */}
+            <div className="w-full aspect-video rounded-xl overflow-hidden bg-black mb-4 shadow-[0_0_40px_rgba(83,252,24,0.08)]">
+              <MuxPlayer
+                playbackId={video.mux_playback_id}
+                metadata={{ video_title: video.title }}
+                style={{ width: "100%", height: "100%" }}
+                accentColor="#53FC18"
+              />
             </div>
-          </div>
 
-          {/* Creator row */}
-          <div className="flex items-start gap-3 mb-4 pb-4 border-b border-kw-border">
-            <Link href={`/creator/${video.creator?.username}`}>
-              {video.creator?.avatar ? (
-                <Image src={video.creator.avatar} alt="" width={44} height={44} className="rounded-full w-11 h-11 object-cover" />
-              ) : (
-                <div className="w-11 h-11 rounded-full bg-kw-green flex items-center justify-center text-black font-black">
-                  {video.creator?.display_name?.[0]}
-                </div>
-              )}
-            </Link>
-            <div className="flex-1 min-w-0">
-              <Link href={`/creator/${video.creator?.username}`} className="flex items-center gap-1.5">
-                <span className="font-semibold text-kw-white hover:text-kw-green transition-colors">
-                  {video.creator?.display_name}
+            {/* Title */}
+            <h1 className="text-xl font-bold text-yt-text leading-snug mb-3">
+              {video.title}
+            </h1>
+
+            {/* Meta + actions row */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-yt-border">
+              {/* Meta */}
+              <div className="flex items-center gap-2 text-sm text-yt-sub flex-wrap">
+                <span className="flex items-center gap-1.5">
+                  <Eye size={14} />
+                  {(video.views || 0).toLocaleString()} views
                 </span>
-                {video.creator?.is_verified && <CheckCircle size={14} className="text-kw-green" />}
-              </Link>
-              <p className="text-xs text-kw-muted">{(video.creator?.subscriber_count || 0).toLocaleString()} subscribers</p>
-            </div>
-            <div className="flex gap-2 shrink-0">
-              <button className="flex items-center gap-1.5 px-4 py-2 bg-kw-white text-kw-bg text-sm font-bold rounded-full hover:bg-kw-white/80 transition-colors">
-                <Bell size={13} /> Subscribe
-              </button>
-              {video.creator?.kick_url && (
-                <a
-                  href={video.creator.kick_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 px-4 py-2 bg-kw-green text-black text-sm font-bold rounded-full hover:bg-kw-green/80 transition-colors"
-                >
-                  <ExternalLink size={13} /> Kick
-                </a>
-              )}
-            </div>
-          </div>
-
-          {/* Description */}
-          {video.description && (
-            <div className="bg-kw-elevated rounded-xl p-4 mb-4 cursor-pointer" onClick={() => setDescExpanded(!descExpanded)}>
-              <p className={`text-sm text-kw-muted whitespace-pre-wrap ${!descExpanded ? "line-clamp-2" : ""}`}>
-                {video.description}
-              </p>
-              <button className="flex items-center gap-1 mt-2 text-xs text-kw-white font-medium">
-                {descExpanded ? <><ChevronUp size={13} /> Show less</> : <><ChevronDown size={13} /> Show more</>}
-              </button>
-            </div>
-          )}
-
-          {/* Tags */}
-          {video.tags?.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-4">
-              {video.tags.map((t: string) => (
-                <Link
-                  key={t}
-                  href={`/search?q=${encodeURIComponent(t)}`}
-                  className="text-xs px-2.5 py-1 rounded-full bg-kw-elevated text-kw-green hover:bg-kw-hover transition-colors border border-kw-border"
-                >
-                  #{t}
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {/* Comments */}
-          <div>
-            <h3 className="font-bold text-base mb-4 flex items-center gap-2">
-              <MessageSquare size={16} className="text-kw-muted" />
-              {comments?.length ?? 0} Comments
-            </h3>
-            <div className="flex gap-3 mb-6">
-              {user?.imageUrl ? (
-                <Image src={user.imageUrl} alt="" width={36} height={36} className="rounded-full w-9 h-9 shrink-0 object-cover" />
-              ) : (
-                <div className="w-9 h-9 rounded-full bg-kw-green flex items-center justify-center text-black font-black text-sm shrink-0">
-                  {user?.firstName?.[0] ?? user?.username?.[0] ?? "?"}
-                </div>
-              )}
-              <div className="flex-1">
-                <input
-                  type="text"
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && comment.trim() && commentMut.mutate()}
-                  placeholder="Add a comment..."
-                  className="w-full bg-transparent border-b border-kw-border text-sm text-kw-white placeholder-kw-muted outline-none pb-2 focus:border-kw-white transition-colors"
-                />
-                {comment && (
-                  <div className="flex justify-end gap-2 mt-2">
-                    <button onClick={() => setComment("")} className="px-3 py-1.5 text-sm text-kw-muted hover:text-kw-white transition-colors">
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => commentMut.mutate()}
-                      disabled={!comment.trim() || commentMut.isPending}
-                      className="flex items-center gap-1.5 px-4 py-1.5 bg-kw-green text-black text-sm font-bold rounded-full disabled:opacity-40"
+                <span className="text-yt-border">·</span>
+                <span>{formatDistanceToNow(new Date(video.created_at), { addSuffix: true })}</span>
+                {video.category && (
+                  <>
+                    <span className="text-yt-border">·</span>
+                    <Link
+                      href={`/search?category=${video.category}`}
+                      className="text-yt-green font-medium hover:underline"
                     >
-                      <Send size={12} /> Comment
-                    </button>
+                      {video.category}
+                    </Link>
+                  </>
+                )}
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => !isDemo && likeMut.mutate()}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all ${
+                    video.user_liked
+                      ? "bg-yt-green/15 border border-yt-green text-yt-green"
+                      : "bg-yt-surface border border-yt-border text-yt-text hover:bg-yt-hover"
+                  }`}
+                >
+                  <ThumbsUp size={15} className={video.user_liked ? "fill-yt-green text-yt-green" : ""} />
+                  {(video.likes || 0).toLocaleString()}
+                </button>
+                <button
+                  onClick={() => { navigator.clipboard.writeText(window.location.href); toast.success("Link copied!"); }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-yt-surface border border-yt-border text-yt-text hover:bg-yt-hover transition-colors"
+                >
+                  <Share2 size={15} /> Share
+                </button>
+                <button className="w-9 h-9 rounded-full bg-yt-surface border border-yt-border flex items-center justify-center hover:bg-yt-hover transition-colors text-yt-sub">
+                  <Flag size={15} />
+                </button>
+              </div>
+            </div>
+
+            {/* Creator row */}
+            <div className="flex items-center gap-3 mb-4 pb-4 border-b border-yt-border">
+              <Link href={`/creator/${video.creator?.username}`} className="shrink-0">
+                {video.creator?.avatar ? (
+                  <Image src={video.creator.avatar} alt="" width={44} height={44} className="rounded-full w-11 h-11 object-cover" />
+                ) : (
+                  <div className="w-11 h-11 rounded-full bg-yt-green flex items-center justify-center text-black font-black text-lg">
+                    {video.creator?.display_name?.[0]}
                   </div>
+                )}
+              </Link>
+              <div className="flex-1 min-w-0">
+                <Link href={`/creator/${video.creator?.username}`} className="flex items-center gap-1.5 w-fit">
+                  <span className="font-semibold text-yt-text hover:text-yt-green transition-colors truncate">
+                    {video.creator?.display_name}
+                  </span>
+                  {video.creator?.is_verified && <CheckCircle size={14} className="text-yt-green shrink-0" />}
+                </Link>
+                <p className="text-xs text-yt-sub">{(video.creator?.subscriber_count || 0).toLocaleString()} subscribers</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button className="flex items-center gap-1.5 px-4 py-2 bg-yt-text text-yt-bg text-sm font-bold rounded-full hover:bg-yt-text/80 transition-colors">
+                  <Bell size={13} /> Subscribe
+                </button>
+                {video.creator?.kick_url && (
+                  <a
+                    href={video.creator.kick_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 px-4 py-2 bg-yt-green text-black text-sm font-bold rounded-full hover:bg-yt-green/80 transition-colors"
+                  >
+                    <ExternalLink size={13} /> Kick
+                  </a>
                 )}
               </div>
             </div>
-            <div className="space-y-5">
-              {comments?.map((c: any) => (
-                <div key={c.id} className="flex gap-3">
-                  {c.user?.avatar ? (
-                    <Image src={c.user.avatar} alt="" width={36} height={36} className="rounded-full w-9 h-9 shrink-0 object-cover" />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-kw-elevated flex items-center justify-center text-sm font-bold shrink-0">
-                      {c.user?.display_name?.[0]}
+
+            {/* Description */}
+            {video.description && (
+              <div
+                className="bg-yt-surface rounded-xl p-4 mb-4 cursor-pointer hover:bg-yt-hover transition-colors"
+                onClick={() => setDescExpanded(!descExpanded)}
+              >
+                <p className={`text-sm text-yt-sub whitespace-pre-wrap ${!descExpanded ? "line-clamp-2" : ""}`}>
+                  {video.description}
+                </p>
+                <button className="flex items-center gap-1 mt-2 text-xs text-yt-text font-semibold">
+                  {descExpanded ? <><ChevronUp size={13} /> Show less</> : <><ChevronDown size={13} /> Show more</>}
+                </button>
+              </div>
+            )}
+
+            {/* Tags */}
+            {video.tags?.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-6">
+                {video.tags.map((t: string) => (
+                  <Link
+                    key={t}
+                    href={`/search?q=${encodeURIComponent(t)}`}
+                    className="text-xs px-3 py-1 rounded-full bg-yt-surface text-yt-green border border-yt-border hover:bg-yt-hover transition-colors font-medium"
+                  >
+                    #{t}
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            {/* Comments */}
+            <div>
+              <h3 className="font-bold text-base text-yt-text mb-5 flex items-center gap-2">
+                <MessageSquare size={16} className="text-yt-sub" />
+                {comments?.length ?? 0} Comments
+              </h3>
+
+              {/* Comment input */}
+              <div className="flex gap-3 mb-7">
+                {user?.imageUrl ? (
+                  <Image src={user.imageUrl} alt="" width={36} height={36} className="rounded-full w-9 h-9 shrink-0 object-cover" />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-yt-green flex items-center justify-center text-black font-black text-sm shrink-0">
+                    {user?.firstName?.[0] ?? user?.username?.[0] ?? "?"}
+                  </div>
+                )}
+                <div className="flex-1">
+                  <input
+                    type="text"
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && comment.trim() && commentMut.mutate()}
+                    placeholder="Add a comment..."
+                    className="w-full bg-transparent border-b-2 border-yt-border text-sm text-yt-text placeholder:text-yt-faint outline-none pb-2 focus:border-yt-green transition-colors"
+                  />
+                  {comment && (
+                    <div className="flex justify-end gap-2 mt-3">
+                      <button
+                        onClick={() => setComment("")}
+                        className="px-4 py-2 text-sm text-yt-sub hover:text-yt-text rounded-full hover:bg-yt-hover transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => commentMut.mutate()}
+                        disabled={!comment.trim() || commentMut.isPending}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-yt-green text-black text-sm font-bold rounded-full disabled:opacity-40 hover:bg-yt-green/80 transition-colors"
+                      >
+                        <Send size={12} /> Comment
+                      </button>
                     </div>
                   )}
-                  <div>
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-sm font-semibold">{c.user?.display_name}</span>
-                      <span className="text-xs text-kw-muted">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</span>
-                    </div>
-                    <p className="text-sm text-kw-muted">{c.body}</p>
-                  </div>
                 </div>
-              ))}
+              </div>
+
+              {/* Comment list */}
+              <div className="space-y-6">
+                {comments?.map((c: any) => (
+                  <div key={c.id} className="flex gap-3">
+                    {c.user?.avatar ? (
+                      <Image src={c.user.avatar} alt="" width={36} height={36} className="rounded-full w-9 h-9 shrink-0 object-cover" />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-yt-surface border border-yt-border flex items-center justify-center text-sm font-bold shrink-0 text-yt-green">
+                        {c.user?.display_name?.[0]}
+                      </div>
+                    )}
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-sm font-semibold text-yt-text">{c.user?.display_name}</span>
+                        <span className="text-xs text-yt-faint">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</span>
+                      </div>
+                      <p className="text-sm text-yt-sub leading-relaxed">{c.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Right sidebar */}
-        <div className="xl:w-80 shrink-0 space-y-4">
-          {video.affiliate_url && (
-            <div className="rounded-xl overflow-hidden border border-kw-gold/40 bg-gradient-to-br from-kw-gold/10 to-transparent">
+          {/* ── Right sidebar ── */}
+          <div className="xl:w-96 shrink-0 space-y-4">
+
+            {/* Affiliate card */}
+            {video.affiliate_url && (
+              <div className="rounded-xl overflow-hidden border border-yellow-500/30 bg-gradient-to-br from-yellow-500/10 via-yt-surface to-yt-surface">
+                <div className="p-4">
+                  <p className="text-[10px] text-yellow-400 font-bold uppercase tracking-widest mb-1">Casino Partner</p>
+                  <p className="text-sm font-semibold text-yt-text mb-3">Play at the casino featured in this video</p>
+                  <button
+                    onClick={handleAffiliate}
+                    className="w-full py-2.5 bg-yellow-400 text-black font-bold text-sm rounded-xl hover:bg-yellow-300 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <ExternalLink size={14} /> Play Now — 18+
+                  </button>
+                  <p className="text-[10px] text-yt-faint text-center mt-2">Gamble responsibly. T&Cs apply.</p>
+                </div>
+              </div>
+            )}
+
+            {/* Creator card */}
+            <div className="rounded-xl bg-yt-surface border border-yt-border overflow-hidden">
+              {/* Green accent header */}
+              <div className="h-1 bg-yt-green" />
               <div className="p-4">
-                <p className="text-[10px] text-kw-gold font-bold uppercase tracking-widest mb-1">Casino Partner</p>
-                <p className="text-sm font-semibold text-white mb-3">Play at the casino featured in this video</p>
-                <button
-                  onClick={handleAffiliate}
-                  className="w-full py-2.5 bg-kw-gold text-black font-bold text-sm rounded-xl hover:bg-kw-gold/80 transition-colors flex items-center justify-center gap-2"
-                >
-                  <ExternalLink size={14} /> Play Now — 18+
-                </button>
-                <p className="text-[10px] text-kw-muted text-center mt-2">Gamble responsibly. T&Cs apply.</p>
+                <Link href={`/creator/${video.creator?.username}`} className="flex items-center gap-3 mb-4">
+                  {video.creator?.avatar ? (
+                    <Image src={video.creator.avatar} alt="" width={52} height={52} className="rounded-full object-cover" />
+                  ) : (
+                    <div className="w-14 h-14 rounded-full bg-yt-green flex items-center justify-center text-black font-black text-2xl shrink-0">
+                      {video.creator?.display_name?.[0]}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <p className="font-bold text-yt-text truncate">{video.creator?.display_name}</p>
+                      {video.creator?.is_verified && <CheckCircle size={13} className="text-yt-green shrink-0" />}
+                    </div>
+                    <p className="text-xs text-yt-sub">{(video.creator?.subscriber_count || 0).toLocaleString()} subscribers</p>
+                  </div>
+                </Link>
+                {video.creator?.bio && (
+                  <p className="text-xs text-yt-sub mb-4 line-clamp-2 leading-relaxed">{video.creator.bio}</p>
+                )}
+                <div className="flex gap-2">
+                  <button className="flex-1 py-2 bg-yt-text text-yt-bg text-sm font-bold rounded-full hover:bg-yt-text/80 transition-colors">
+                    Subscribe
+                  </button>
+                  {video.creator?.kick_url && (
+                    <a
+                      href={video.creator.kick_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2 bg-yt-green text-black text-sm font-bold rounded-full hover:bg-yt-green/80 transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <ExternalLink size={13} /> Watch Live
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
-          )}
-          <div className="rounded-xl bg-kw-elevated border border-kw-border p-4">
-            <Link href={`/creator/${video.creator?.username}`} className="flex items-center gap-3 mb-3">
-              {video.creator?.avatar ? (
-                <Image src={video.creator.avatar} alt="" width={48} height={48} className="rounded-full object-cover" />
-              ) : (
-                <div className="w-12 h-12 rounded-full bg-kw-green flex items-center justify-center text-black font-black text-lg">
-                  {video.creator?.display_name?.[0]}
-                </div>
-              )}
-              <div>
-                <div className="flex items-center gap-1">
-                  <p className="font-bold text-kw-white">{video.creator?.display_name}</p>
-                  {video.creator?.is_verified && <CheckCircle size={13} className="text-kw-green" />}
-                </div>
-                <p className="text-xs text-kw-muted">{(video.creator?.subscriber_count || 0).toLocaleString()} subs</p>
-              </div>
-            </Link>
-            {video.creator?.bio && (
-              <p className="text-xs text-kw-muted mb-3 line-clamp-2">{video.creator.bio}</p>
-            )}
-            <button className="w-full py-2 bg-kw-white text-kw-bg text-sm font-bold rounded-xl hover:bg-kw-white/80 transition-colors">
-              Subscribe
-            </button>
+
           </div>
         </div>
       </div>
