@@ -71,7 +71,7 @@ export default function Sidebar() {
 
       <div className="mx-3 mt-4 pt-3 border-t border-yt-border">
         <p className="text-[11px] text-yt-faint px-1 leading-relaxed">
-          © 2025 KickWatch · 18+ only<br />
+          © 2026 KickWatch · 18+ only<br />
           Gamble responsibly.
         </p>
       </div>
