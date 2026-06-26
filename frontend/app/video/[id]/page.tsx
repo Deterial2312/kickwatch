@@ -5,6 +5,7 @@ import MuxPlayer from "@mux/mux-player-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useUser } from "@clerk/nextjs";
 import {
   ThumbsUp, Share2, ExternalLink, CheckCircle,
   MessageSquare, Send, Eye, Bell, Flag, ChevronDown, ChevronUp
@@ -13,19 +14,70 @@ import { getVideo, likeVideo, getComments, postComment, trackAffiliate } from "@
 import { formatDistanceToNow } from "date-fns";
 import toast from "react-hot-toast";
 
+// Demo video data — used when the DB has no real content yet
+const DEMO_VIDEOS: Record<string, any> = Object.fromEntries(
+  Array.from({ length: 12 }, (_, i) => [
+    `demo-${i}`,
+    {
+      id: `demo-${i}`,
+      title: [
+        "INSANE $200,000 Slot Session — Book of Dead Megaways",
+        "Sports Betting MASTERCLASS — £50k Parlay Win",
+        "Poker Tournament Final Table — $500k Prize Pool",
+        "Crash Game Strategy — How I turned $1k into $48k",
+        "LIVE Blackjack — £100 to £10,000 Challenge",
+        "Roulette System that ACTUALLY Works — Big Win",
+        "Stake.com Slots — Insane Bonus Buy Session",
+        "UFC 300 Betting — Every Fight Called Correctly",
+        "Baccarat Winning Strategy — $75k Session",
+        "Gates of Olympus Bonus — x5000 MAX WIN",
+        "Sports Betting Accumulator — 15 Fold Winner",
+        "Pragmatic Play New Slots — Day 1 Session",
+      ][i],
+      description:
+        "Premium gambling content. Sign up to KickWatch to upload your own streams, clips, and highlights.",
+      category: ["Slots","Sports Betting","Poker","Crash Games","Blackjack","Roulette","Slots","Sports Betting","Baccarat","Slots","Sports Betting","Slots"][i],
+      tags: ["slots", "casino", "gambling"],
+      mux_playback_id: i % 2 === 0
+        ? "uNbxnGLKJ00yfbijDO8COxTOyVKT01xpxW"
+        : "DS00Spx1CV902MCtPj5WknGlR102V5HFkDe",
+      views: [4200000,1800000,920000,650000,480000,390000,310000,280000,220000,190000,150000,120000][i],
+      likes: [180000,94000,38000,29000,21000,17000,14000,12000,10000,9000,7000,6000][i],
+      duration: [7240,3610,5400,2890,8100,1820,4320,6700,3200,1560,4800,9100][i],
+      affiliate_url: null,
+      user_liked: false,
+      created_at: new Date(Date.now() - [1,3,7,14,2,5,10,21,4,8,1,6][i] * 86400000).toISOString(),
+      creator: {
+        username: ["slotking","casinopro","pokerface","crashmaster","boblive","roulettekid","stakeclips","bettingpro","baccaratking","olympusman","accahunter","pragpro"][i],
+        display_name: ["SlotKing","CasinoPro","PokerFace","CrashMaster","Bob Live","RouletteKid","StakeClips","BettingPro","BaccaratKing","OlympusMan","AccaHunter","PragPro"][i],
+        avatar: null,
+        is_verified: i < 6,
+        subscriber_count: [892000,540000,310000,220000,185000,143000,98000,76000,54000,43000,32000,28000][i],
+        bio: "Gambling streamer. Find me on Kick.",
+        kick_url: "https://kick.com/",
+      },
+    },
+  ])
+);
+
 export default function VideoPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const { user } = useUser();
   const [comment, setComment] = useState("");
   const [descExpanded, setDescExpanded] = useState(false);
 
-  const { data: video, isLoading } = useQuery({
+  const isDemo = id?.startsWith("demo-");
+
+  const { data: apiVideo, isLoading } = useQuery({
     queryKey: ["video", id],
     queryFn: () => getVideo(id),
+    enabled: !isDemo,
   });
   const { data: comments } = useQuery({
     queryKey: ["comments", id],
     queryFn: () => getComments(id),
+    enabled: !isDemo,
   });
 
   const likeMut = useMutation({
@@ -37,13 +89,15 @@ export default function VideoPage() {
     onSuccess: () => { setComment(""); qc.invalidateQueries({ queryKey: ["comments", id] }); },
   });
 
+  const video = apiVideo ?? (isDemo ? DEMO_VIDEOS[id] : null);
+
   async function handleAffiliate() {
     if (!video?.affiliate_url) return;
     await trackAffiliate(id);
     window.open(video.affiliate_url, "_blank", "noopener");
   }
 
-  if (isLoading) return (
+  if (isLoading && !isDemo) return (
     <div className="px-4 md:px-6 py-4 max-w-[1400px] mx-auto animate-pulse">
       <div className="aspect-video rounded-xl bg-kw-elevated mb-4" />
       <div className="h-6 bg-kw-elevated rounded w-2/3 mb-2" />
@@ -83,12 +137,14 @@ export default function VideoPage() {
             {video.category && (
               <>
                 <span className="text-kw-border">•</span>
-                <Link href={`/search?category=${video.category}`} className="text-sm text-kw-green font-medium hover:underline">{video.category}</Link>
+                <Link href={`/search?category=${video.category}`} className="text-sm text-kw-green font-medium hover:underline">
+                  {video.category}
+                </Link>
               </>
             )}
             <div className="ml-auto flex items-center gap-2">
               <button
-                onClick={() => likeMut.mutate()}
+                onClick={() => !isDemo && likeMut.mutate()}
                 className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border transition-all ${
                   video.user_liked
                     ? "bg-kw-green/10 border-kw-green text-kw-green"
@@ -123,7 +179,9 @@ export default function VideoPage() {
             </Link>
             <div className="flex-1 min-w-0">
               <Link href={`/creator/${video.creator?.username}`} className="flex items-center gap-1.5">
-                <span className="font-semibold text-kw-white hover:text-kw-green transition-colors">{video.creator?.display_name}</span>
+                <span className="font-semibold text-kw-white hover:text-kw-green transition-colors">
+                  {video.creator?.display_name}
+                </span>
                 {video.creator?.is_verified && <CheckCircle size={14} className="text-kw-green" />}
               </Link>
               <p className="text-xs text-kw-muted">{(video.creator?.subscriber_count || 0).toLocaleString()} subscribers</p>
@@ -161,8 +219,11 @@ export default function VideoPage() {
           {video.tags?.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-4">
               {video.tags.map((t: string) => (
-                <Link key={t} href={`/search?q=${encodeURIComponent(t)}`}
-                  className="text-xs px-2.5 py-1 rounded-full bg-kw-elevated text-kw-green hover:bg-kw-hover transition-colors border border-kw-border">
+                <Link
+                  key={t}
+                  href={`/search?q=${encodeURIComponent(t)}`}
+                  className="text-xs px-2.5 py-1 rounded-full bg-kw-elevated text-kw-green hover:bg-kw-hover transition-colors border border-kw-border"
+                >
                   #{t}
                 </Link>
               ))}
@@ -176,7 +237,13 @@ export default function VideoPage() {
               {comments?.length ?? 0} Comments
             </h3>
             <div className="flex gap-3 mb-6">
-              <div className="w-9 h-9 rounded-full bg-kw-green flex items-center justify-center text-black font-black text-sm shrink-0">Y</div>
+              {user?.imageUrl ? (
+                <Image src={user.imageUrl} alt="" width={36} height={36} className="rounded-full w-9 h-9 shrink-0 object-cover" />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-kw-green flex items-center justify-center text-black font-black text-sm shrink-0">
+                  {user?.firstName?.[0] ?? user?.username?.[0] ?? "?"}
+                </div>
+              )}
               <div className="flex-1">
                 <input
                   type="text"
@@ -188,7 +255,9 @@ export default function VideoPage() {
                 />
                 {comment && (
                   <div className="flex justify-end gap-2 mt-2">
-                    <button onClick={() => setComment("")} className="px-3 py-1.5 text-sm text-kw-muted hover:text-kw-white transition-colors">Cancel</button>
+                    <button onClick={() => setComment("")} className="px-3 py-1.5 text-sm text-kw-muted hover:text-kw-white transition-colors">
+                      Cancel
+                    </button>
                     <button
                       onClick={() => commentMut.mutate()}
                       disabled={!comment.trim() || commentMut.isPending}
@@ -206,7 +275,9 @@ export default function VideoPage() {
                   {c.user?.avatar ? (
                     <Image src={c.user.avatar} alt="" width={36} height={36} className="rounded-full w-9 h-9 shrink-0 object-cover" />
                   ) : (
-                    <div className="w-9 h-9 rounded-full bg-kw-elevated flex items-center justify-center text-sm font-bold shrink-0">{c.user?.display_name?.[0]}</div>
+                    <div className="w-9 h-9 rounded-full bg-kw-elevated flex items-center justify-center text-sm font-bold shrink-0">
+                      {c.user?.display_name?.[0]}
+                    </div>
                   )}
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
@@ -223,7 +294,6 @@ export default function VideoPage() {
 
         {/* Right sidebar */}
         <div className="xl:w-80 shrink-0 space-y-4">
-          {/* Affiliate CTA */}
           {video.affiliate_url && (
             <div className="rounded-xl overflow-hidden border border-kw-gold/40 bg-gradient-to-br from-kw-gold/10 to-transparent">
               <div className="p-4">
@@ -239,8 +309,6 @@ export default function VideoPage() {
               </div>
             </div>
           )}
-
-          {/* Creator card */}
           <div className="rounded-xl bg-kw-elevated border border-kw-border p-4">
             <Link href={`/creator/${video.creator?.username}`} className="flex items-center gap-3 mb-3">
               {video.creator?.avatar ? (

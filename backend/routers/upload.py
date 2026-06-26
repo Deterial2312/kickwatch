@@ -49,6 +49,26 @@ async def get_mux_upload_url(
             raise HTTPException(500, f"Mux error: {e}")
 
 
+@router.get("/mux/upload/{upload_id}")
+async def poll_mux_upload(
+    upload_id: str,
+    user: dict = Depends(get_current_user),
+):
+    """Poll Mux to get asset_id after direct upload completes."""
+    config = _mux_client()
+    with mux_python.ApiClient(config) as client:
+        api = mux_python.DirectUploadsApi(client)
+        try:
+            response = api.get_direct_upload(upload_id)
+            upload = response.data
+            return {
+                "status": upload.status,  # "waiting" | "asset_created" | "errored"
+                "asset_id": upload.asset_id if hasattr(upload, "asset_id") else None,
+            }
+        except ApiException as e:
+            raise HTTPException(500, f"Mux error: {e}")
+
+
 @router.post("/videos")
 async def create_video(
     title: str = Form(...),

@@ -47,8 +47,11 @@ async def create_subscription(
 
     # Get or create Stripe customer
     if not db_user.stripe_customer_id:
+        # Clerk JWT puts email at top level or in email claim
+        email = user.get("email") or user.get("primary_email_address_id") or db_user.contact_email or ""
         customer = stripe.Customer.create(
-            email=user.get("email_addresses", [{}])[0].get("email_address", ""),
+            email=email,
+            name=db_user.display_name or db_user.username,
             metadata={"clerk_id": user["sub"]},
         )
         db_user.stripe_customer_id = customer.id

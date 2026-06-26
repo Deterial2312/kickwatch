@@ -7,6 +7,22 @@ import CategoryFilter from "@/components/feed/CategoryFilter";
 import Link from "next/link";
 import { Upload } from "lucide-react";
 
+// Mux public test assets — used for demo content so videos actually play
+const MUX_DEMO_IDS = [
+  "uNbxnGLKJ00yfbijDO8COxTOyVKT01xpxW", // Mux official test asset
+  "DS00Spx1CV902MCtPj5WknGlR102V5HFkDe", // Mux secondary test
+  "uNbxnGLKJ00yfbijDO8COxTOyVKT01xpxW",
+  "DS00Spx1CV902MCtPj5WknGlR102V5HFkDe",
+  "uNbxnGLKJ00yfbijDO8COxTOyVKT01xpxW",
+  "DS00Spx1CV902MCtPj5WknGlR102V5HFkDe",
+  "uNbxnGLKJ00yfbijDO8COxTOyVKT01xpxW",
+  "DS00Spx1CV902MCtPj5WknGlR102V5HFkDe",
+  "uNbxnGLKJ00yfbijDO8COxTOyVKT01xpxW",
+  "DS00Spx1CV902MCtPj5WknGlR102V5HFkDe",
+  "uNbxnGLKJ00yfbijDO8COxTOyVKT01xpxW",
+  "DS00Spx1CV902MCtPj5WknGlR102V5HFkDe",
+];
+
 // Placeholder video data so the UI looks populated before backend is wired
 const DEMO: any[] = Array.from({ length: 12 }, (_, i) => ({
   id: `demo-${i}`,
@@ -25,7 +41,7 @@ const DEMO: any[] = Array.from({ length: 12 }, (_, i) => ({
     "Pragmatic Play New Slots — Day 1 Session",
   ][i],
   thumbnail: null,
-  mux_playback_id: null,
+  mux_playback_id: MUX_DEMO_IDS[i],
   views: [4200000, 1800000, 920000, 650000, 480000, 390000, 310000, 280000, 220000, 190000, 150000, 120000][i],
   duration: [7240, 3610, 5400, 2890, 8100, 1820, 4320, 6700, 3200, 1560, 4800, 9100][i],
   category: ["Slots","Sports Betting","Poker","Crash Games","Blackjack","Roulette","Slots","Sports Betting","Baccarat","Slots","Sports Betting","Slots"][i],
@@ -87,10 +103,10 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Empty — only when backend responds with nothing */}
+        {/* Empty state: only shown when backend returns zero results for a filtered category */}
         {!isLoading && data?.videos?.length === 0 && category && (
           <div className="flex flex-col items-center justify-center py-24 text-yt-sub gap-4">
-            <span className="text-5xl">🎰</span>
+            <span className="text-5xl">\U0001f3b0</span>
             <p className="text-base font-medium text-yt-text">No videos in {category} yet</p>
             <Link href="/upload" className="flex items-center gap-2 px-4 py-2 rounded-full bg-yt-green text-[#0f0f0f] text-sm font-bold hover:opacity-90 transition-opacity">
               <Upload size={14} /> Be the first to upload

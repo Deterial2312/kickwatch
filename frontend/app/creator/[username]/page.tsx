@@ -3,9 +3,10 @@ import { useParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { getChannel, getChannelVideos, subscribeToChannel } from "@/lib/api";
 import VideoCard from "@/components/ui/VideoCard";
-import { CheckCircle, ExternalLink, Users, Play, Eye, Bell } from "lucide-react";
+import { CheckCircle, ExternalLink, Users, Play, Eye, Bell, Link as LinkIcon, Star } from "lucide-react";
 import toast from "react-hot-toast";
 
 const TABS = ["Videos", "Clips", "About"];
@@ -13,6 +14,7 @@ const TABS = ["Videos", "Clips", "About"];
 export default function CreatorPage() {
   const { username } = useParams<{ username: string }>();
   const qc = useQueryClient();
+  const [activeTab, setActiveTab] = useState("Videos");
 
   const { data: channel, isLoading } = useQuery({
     queryKey: ["channel", username],
@@ -46,6 +48,11 @@ export default function CreatorPage() {
     { label: "Videos",      value: (videosData?.total || 0).toLocaleString(),          icon: <Play size={16} /> },
     { label: "Total Views", value: (channel.total_views || 0).toLocaleString(),        icon: <Eye size={16} /> },
   ];
+
+  // Filter clips vs videos by duration or type flag
+  const allVideos = videosData?.videos ?? [];
+  const clips = allVideos.filter((v: any) => v.is_clip || (v.duration && v.duration < 60));
+  const videos = allVideos.filter((v: any) => !v.is_clip && !(v.duration && v.duration < 60));
 
   return (
     <div>
@@ -91,6 +98,12 @@ export default function CreatorPage() {
             >
               <Bell size={13} /> {channel.is_subscribed ? "Subscribed" : "Subscribe"}
             </button>
+            <Link
+              href={`/subscribe/${channel.id}`}
+              className="flex items-center gap-1.5 px-4 py-2 bg-kw-green text-black text-sm font-bold rounded-full hover:bg-kw-green/80 transition-colors"
+            >
+              <Star size={13} /> Premium
+            </Link>
           </div>
         </div>
 
@@ -106,12 +119,13 @@ export default function CreatorPage() {
 
         {/* Tabs */}
         <div className="flex border-b border-kw-border mb-5">
-          {TABS.map((tab, i) => (
+          {TABS.map((tab) => (
             <button
               key={tab}
+              onClick={() => setActiveTab(tab)}
               className={`px-5 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
-                i === 0
-                  ? "border-kw-white text-kw-white"
+                activeTab === tab
+                                 ? "border-kw-white text-kw-white"
                   : "border-transparent text-kw-muted hover:text-kw-white"
               }`}
             >
@@ -119,18 +133,40 @@ export default function CreatorPage() {
             </button>
           ))}
         </div>
-      </div>
 
-      {/* Videos grid */}
-      <div className="px-4 md:px-8 pb-8">
-        {!videosData?.videos?.length ? (
-          <div className="text-center py-16 text-kw-muted">
-            <div className="text-5xl mb-3">📹</div>
-            <p>No videos yet</p>
+        {/* Videos tab */}
+        {activeTab === "Videos" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-8">
+            {videosData?.videos?.map((v: any) => <VideoCard key={v.id} {...v} creator={channel} />) ?? (
+              <p className="text-kw-muted col-span-3 py-12 text-center">No videos yet.</p>
+            )}
           </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {videosData.videos.map((v: any) => <VideoCard key={v.id} {...v} />)}
+        )}
+
+        {/* Clips tab */}
+        {activeTab === "Clips" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-8">
+            {videosData?.videos?.filter((v: any) => v.is_clip || v.duration < 60).map((v: any) => (
+              <VideoCard key={v.id} {...v} creator={channel} />
+            )) ?? <p className="text-kw-muted col-span-3 py-12 text-center">No clips yet.</p>}
+          </div>
+        )}
+
+        {/* About tab */}
+        {activeTab === "About" && (
+          <div className="max-w-xl space-y-4 text-sm text-kw-muted">
+            {channel.bio && <p>{channel.bio}</p>}
+            {channel.kick_url && (
+              <p>Kick: <a href={channel.kick_url} target="_blank" rel="noopener noreferrer" className="text-kw-green hover:underline">{channel.kick_url}</a></p>
+            )}
+            <div className="pt-2 grid grid-cols-3 gap-3">
+              {stats.map(({ label, value, icon }) => (
+                <div key={label} className="bg-kw-elevated border border-kw-border rounded-xl p-3 text-center">
+                  <div className="flex items-center justify-center gap-1 text-kw-muted mb-1 text-xs">{icon} {label}</div>
+                  <p className="text-lg font-black text-kw-white">{value}</p>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

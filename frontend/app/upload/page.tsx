@@ -17,6 +17,7 @@ export default function UploadPage() {
   const [type, setType] = useState<UploadType>("video");
   const [uploadUrl, setUploadUrl] = useState<string | null>(null);
   const [muxAssetId, setMuxAssetId] = useState<string | null>(null);
+  const [uploadId, setUploadId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -43,6 +44,7 @@ export default function UploadPage() {
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
       setUploadUrl(data.upload_url);
+      setUploadId(data.upload_id ?? null);
     } catch {
       setError("Failed to get upload URL. Make sure you are signed in.");
     } finally {
@@ -62,6 +64,29 @@ export default function UploadPage() {
         headers: { "Content-Type": file.type },
       });
       if (!res.ok) throw new Error("Upload failed");
+
+      // Poll Mux for the asset_id (Mux doesn't return it on the PUT response)
+      if (uploadId) {
+        const token = await getToken();
+        let assetId: string | null = null;
+        for (let i = 0; i < 30; i++) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const pollRes = await fetch(
+            `${process.env.NEXT_PUBLIC_API_URL}/mux/upload/${uploadId}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          if (pollRes.ok) {
+            const pollData = await pollRes.json();
+            if (pollData.status === "asset_created" && pollData.asset_id) {
+              assetId = pollData.asset_id;
+              break;
+            }
+            if (pollData.status === "errored") throw new Error("Mux processing error");
+          }
+        }
+        if (assetId) setMuxAssetId(assetId);
+      }
+
       setUploaded(true);
     } catch {
       setError("Upload failed. Please try again.");
@@ -225,15 +250,20 @@ export default function UploadPage() {
             </div>
           </div>
 
+          {/* Error */}
           {error && (
-            <div className="text-red-400 text-sm bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{error}</div>
+            <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-red-400 text-sm">
+              {error}
+            </div>
           )}
 
+          {/* Submit */}
           <button
             onClick={handleSubmit}
-            disabled={!form.title || !uploaded || submitting}
-            className="w-full py-3 bg-yt-green text-black font-bold rounded-lg hover:bg-yt-green/80 transition-colors disabled:opacity-40"
+            disabled={submitting || !uploaded || !form.title}
+            className="w-full bg-yt-green text-black font-bold py-3 rounded-xl hover:bg-yt-green/80 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
+            <Upload size={18} />
             {submitting ? "Publishing..." : "Publish"}
           </button>
         </div>

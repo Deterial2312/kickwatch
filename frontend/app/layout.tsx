@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Toaster } from "react-hot-toast";
+import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Sidebar from "@/components/layout/Sidebar";
@@ -12,31 +13,54 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>
-        <ReactQueryProvider>
-          <Navbar />
-          <div className="flex pt-14">
-            <Sidebar />
-            <main className="flex-1 min-w-0 min-h-[calc(100vh-56px)]">
-              {children}
-            </main>
-          </div>
-          <Toaster
-            position="bottom-right"
-            toastOptions={{
-              style: {
-                background: "#212121",
-                color: "#f1f1f1",
-                border: "1px solid #3d3d3d",
-                borderRadius: "8px",
-                fontSize: "13px",
-              },
-              success: { iconTheme: { primary: "#53FC18", secondary: "#0f0f0f" } },
-            }}
-          />
-        </ReactQueryProvider>
-      </body>
-    </html>
+    <ClerkProvider
+      appearance={{
+        variables: {
+          colorPrimary: "#53FC18",
+          colorBackground: "#0f0f0f",
+          colorText: "#ffffff",
+          colorInputBackground: "#1a1a1a",
+          colorInputText: "#ffffff",
+        },
+        elements: {
+          formButtonPrimary: {
+            background: "#53FC18",
+            color: "#0f0f0f",
+            fontWeight: "700",
+          },
+          card: {
+            background: "#212121",
+            border: "1px solid #3d3d3d",
+          },
+        },
+      }}
+    >
+      <html lang="en">
+        <body>
+          <ReactQueryProvider>
+            <Navbar />
+            <div className="flex pt-14">
+              <Sidebar />
+              <main className="flex-1 min-w-0 min-h-[calc(100vh-56px)]">
+                {children}
+              </main>
+            </div>
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                style: {
+                  background: "#212121",
+                  color: "#f1f1f1",
+                  border: "1px solid #3d3d3d",
+                  borderRadius: "8px",
+                  fontSize: "13px",
+                },
+                success: { iconTheme: { primary: "#53FC18", secondary: "#0f0f0f" } },
+              }}
+            />
+          </ReactQueryProvider>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }

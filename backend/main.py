@@ -5,9 +5,16 @@ from routers import videos, clips, upload, channels, search, affiliate, payments
 
 app = FastAPI(title="HighRoller API", version="1.0.0")
 
+ALLOWED_ORIGINS = list({
+    settings.frontend_url,
+    "http://localhost:3000",
+    "https://kickwatch.vercel.app",
+    "https://www.kickwatch.vercel.app",
+})
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_url, "http://localhost:3000"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Search, Mic, Bell, Upload, X, ChevronLeft } from "lucide-react";
+import { UserButton, SignInButton, useAuth } from "@clerk/nextjs";
 
 export default function Navbar() {
   const router = useRouter();
+  const { isSignedIn } = useAuth();
   const [q, setQ] = useState("");
   const [mobileSearch, setMobileSearch] = useState(false);
 
@@ -44,7 +46,6 @@ export default function Navbar() {
     <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-yt-bg flex items-center px-4 gap-4">
       {/* Logo */}
       <Link href="/" className="flex items-center gap-1.5 shrink-0 mr-2">
-        {/* Green play-button style icon */}
         <svg width="32" height="22" viewBox="0 0 32 22" fill="none" xmlns="http://www.w3.org/2000/svg">
           <rect width="32" height="22" rx="5" fill="#53FC18"/>
           <polygon points="13,6 13,16 22,11" fill="#0f0f0f"/>
@@ -56,7 +57,7 @@ export default function Navbar() {
 
       {/* Search — desktop */}
       <form onSubmit={submit} className="flex-1 max-w-[600px] mx-auto hidden md:flex items-center gap-2">
-        <div className="flex flex-1 h-10 border border-yt-border rounded-full overflow-hidden focus-within:border-blue-500 focus-within:border-[#53FC18] transition-colors bg-yt-bg">
+        <div className="flex flex-1 h-10 border border-yt-border rounded-full overflow-hidden focus-within:border-[#53FC18] transition-colors bg-yt-bg">
           <input
             value={q}
             onChange={e => setQ(e.target.value)}
@@ -84,20 +85,38 @@ export default function Navbar() {
           <Search size={20} className="text-yt-sub" />
         </button>
 
-        <Link href="/upload" className="hidden sm:flex items-center gap-1.5 px-3 h-9 rounded-full bg-yt-surface border border-yt-border hover:bg-yt-hover transition-colors text-sm font-medium">
-          <Upload size={16} className="text-yt-text" />
-          <span>Upload</span>
-        </Link>
+        {isSignedIn && (
+          <Link href="/upload" className="hidden sm:flex items-center gap-1.5 px-3 h-9 rounded-full bg-yt-surface border border-yt-border hover:bg-yt-hover transition-colors text-sm font-medium">
+            <Upload size={16} className="text-yt-text" />
+            <span>Upload</span>
+          </Link>
+        )}
 
-        <button className="relative w-10 h-10 rounded-full hover:bg-yt-hover flex items-center justify-center transition-colors">
-          <Bell size={20} className="text-yt-sub" />
-          <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-yt-green" />
-        </button>
+        {isSignedIn && (
+          <button className="relative w-10 h-10 rounded-full hover:bg-yt-hover flex items-center justify-center transition-colors">
+            <Bell size={20} className="text-yt-sub" />
+            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-yt-green" />
+          </button>
+        )}
 
-        {/* Avatar */}
-        <button className="w-8 h-8 rounded-full bg-yt-green flex items-center justify-center ml-1">
-          <span className="text-[#0f0f0f] text-xs font-black">KW</span>
-        </button>
+        {/* Auth */}
+        <div className="ml-1">
+          {isSignedIn ? (
+            <UserButton
+              appearance={{
+                elements: {
+                  avatarBox: "w-8 h-8",
+                },
+              }}
+            />
+          ) : (
+            <SignInButton mode="modal">
+              <button className="px-4 h-9 rounded-full border border-yt-border bg-yt-surface hover:bg-yt-hover text-sm font-medium text-yt-text transition-colors">
+                Sign in
+              </button>
+            </SignInButton>
+          )}
+        </div>
       </div>
     </header>
   );
