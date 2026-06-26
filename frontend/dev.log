@@ -1,0 +1,27 @@
+
+> gambling-platform-frontend@0.1.0 dev
+> next dev
+
+  ▲ Next.js 14.2.4
+  - Local:        http://localhost:3000
+  - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 3.7s
+ ○ Compiling /middleware ...
+ ✓ Compiled /middleware in 592ms (73 modules)
+ ○ Compiling / ...
+ ✓ Compiled / in 5.8s (953 modules)
+ GET / 200 in 6159ms
+ ✓ Compiled in 524ms (438 modules)
+ GET / 200 in 58ms
+ HEAD / 200 in 43ms
+ ○ Compiling /clips ...
+ ✓ Compiled /clips in 2.3s (1155 modules)
+ ○ Compiling /search ...
+ ✓ Compiled /search in 584ms (1165 modules)
+ HEAD /search?category=Sports+Betting 200 in 160ms
+ ○ Compiling /upload ...
+ ✓ Compiled /upload in 775ms (1179 modules)
+ HEAD / 200 in 539ms
+ HEAD /upload 200 in 50ms

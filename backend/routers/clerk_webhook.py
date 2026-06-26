@@ -1,0 +1,46 @@
+"""Clerk webhook — syncs new users into the DB automatically."""
+from fastapi import APIRouter, Request, HTTPException, Header
+from sqlalchemy.ext.asyncio import AsyncSession
+from svix.webhooks import Webhook, WebhookVerificationError
+from core.database import AsyncSessionLocal
+from core.config import settings
+from models.models import User
+
+router = APIRouter(prefix="/webhooks", tags=["webhooks"])
+
+CLERK_WEBHOOK_SECRET = settings.clerk_secret_key  # set CLERK_WEBHOOK_SECRET in env separately if needed
+
+
+@router.post("/clerk")
+async def clerk_webhook(
+    request: Request,
+    svix_id: str = Header(None),
+    svix_timestamp: str = Header(None),
+    svix_signature: str = Header(None),
+):
+    body = await request.body()
+    wh = Webhook(settings.clerk_secret_key)
+    try:
+        event = wh.verify(body, {
+            "svix-id": svix_id,
+            "svix-timestamp": svix_timestamp,
+            "svix-signature": svix_signature,
+        })
+    except WebhookVerificationError:
+        raise HTTPException(400, "Invalid webhook signature")
+
+    if event["type"] == "user.created":
+        data = event["data"]
+        async with AsyncSessionLocal() as db:
+            user = User(
+                id=data["id"],
+                username=data.get("username") or data["id"][:12],
+                display_name=(data.get("first_name", "") + " " + data.get("last_name", "")).strip()
+                             or data.get("username", "Anonymous"),
+                avatar=data.get("image_url"),
+                contact_email=data["email_addresses"][0]["email_address"] if data.get("email_addresses") else None,
+            )
+            db.add(user)
+            await db.commit()
+
+    return {"received": True}
