@@ -1,10 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import MuxUploader from "@mux/mux-uploader-react";
-import { useMutation } from "@tanstack/react-query";
-import { getMuxUploadUrl, createVideo } from "@/lib/api";
-import toast from "react-hot-toast";
+import { useAuth } from "@clerk/nextjs";
 import { Upload, Video, Scissors } from "lucide-react";
 
 const CATEGORIES = [
@@ -16,9 +13,14 @@ type UploadType = "video" | "clip";
 
 export default function UploadPage() {
   const router = useRouter();
+  const { getToken } = useAuth();
   const [type, setType] = useState<UploadType>("video");
   const [uploadUrl, setUploadUrl] = useState<string | null>(null);
   const [muxAssetId, setMuxAssetId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploaded, setUploaded] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -28,38 +30,84 @@ export default function UploadPage() {
     kick_url: "",
   });
 
-  const getUrlMut = useMutation({
-    mutationFn: () => getMuxUploadUrl(type),
-    onSuccess: (data) => setUploadUrl(data.upload_url),
-    onError: () => toast.error("Failed to get upload URL — add Mux keys first"),
-  });
+  async function getUploadUrl() {
+    setError("");
+    setUploading(true);
+    try {
+      const token = await getToken();
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/mux/upload-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ type }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      const data = await res.json();
+      setUploadUrl(data.upload_url);
+    } catch {
+      setError("Failed to get upload URL. Make sure you are signed in.");
+    } finally {
+      setUploading(false);
+    }
+  }
 
-  const submitMut = useMutation({
-    mutationFn: () => {
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !uploadUrl) return;
+    setUploading(true);
+    setError("");
+    try {
+      const res = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      setUploaded(true);
+    } catch {
+      setError("Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleSubmit() {
+    if (!form.title) return;
+    setSubmitting(true);
+    setError("");
+    try {
       const payload = new FormData();
       Object.entries(form).forEach(([k, v]) => payload.append(k, v));
       payload.append("type", type);
       if (muxAssetId) payload.append("mux_asset_id", muxAssetId);
-      return createVideo(payload);
-    },
-    onSuccess: (data) => {
-      toast.success("Upload submitted!");
+
+      const token = await getToken();
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/videos`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: payload,
+      });
+      if (!res.ok) throw new Error("Submit failed");
+      const data = await res.json();
       router.push(type === "clip" ? "/clips" : `/video/${data.id}`);
-    },
-    onError: () => toast.error("Submission failed"),
-  });
+    } catch {
+      setError("Submission failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h1 className="text-2xl font-black mb-6">Upload Content</h1>
+    <div className="max-w-2xl mx-auto px-4 py-8">
+      <h1 className="text-2xl font-black text-yt-text mb-6">Upload Content</h1>
 
-      <div className="flex rounded-xl border border-brand-border overflow-hidden mb-6">
+      {/* Type selector */}
+      <div className="flex rounded-xl border border-yt-border overflow-hidden mb-6">
         {(["video", "clip"] as UploadType[]).map((t) => (
           <button
             key={t}
-            onClick={() => { setType(t); setUploadUrl(null); setMuxAssetId(null); }}
+            onClick={() => { setType(t); setUploadUrl(null); setMuxAssetId(null); setUploaded(false); }}
             className={`flex-1 flex items-center justify-center gap-2 py-3 font-semibold text-sm transition-colors ${
-              type === t ? "bg-brand-green text-black" : "bg-brand-surface text-brand-muted hover:text-white"
+              type === t ? "bg-yt-green text-black" : "bg-yt-surface text-yt-sub hover:text-yt-text"
             }`}
           >
             {t === "video" ? <Video size={16} /> : <Scissors size={16} />}
@@ -68,112 +116,125 @@ export default function UploadPage() {
         ))}
       </div>
 
+      {/* Upload zone */}
       {!uploadUrl ? (
-        <div className="bg-brand-surface border border-dashed border-brand-border rounded-xl p-12 text-center">
-          <Upload size={40} className="mx-auto text-brand-muted mb-4" />
-          <p className="text-white font-semibold mb-2">
+        <div className="bg-yt-surface border border-dashed border-yt-border rounded-xl p-12 text-center mb-6">
+          <Upload size={40} className="mx-auto text-yt-faint mb-4" />
+          <p className="text-yt-text font-semibold mb-2">
             {type === "clip" ? "Upload your short clip" : "Upload your VOD"}
           </p>
-          <p className="text-sm text-brand-muted mb-6">
+          <p className="text-sm text-yt-sub mb-6">
             {type === "clip" ? "Vertical (9:16) or horizontal formats supported" : "MP4, MOV up to 50GB"}
           </p>
           <button
-            onClick={() => getUrlMut.mutate()}
-            disabled={getUrlMut.isPending}
-            className="bg-brand-green text-black font-bold px-6 py-2.5 rounded-lg hover:bg-brand-green/80 transition-colors disabled:opacity-50"
+            onClick={getUploadUrl}
+            disabled={uploading}
+            className="bg-yt-green text-black font-bold px-6 py-2.5 rounded-lg hover:bg-yt-green/80 transition-colors disabled:opacity-50"
           >
-            {getUrlMut.isPending ? "Preparing..." : "Choose File"}
+            {uploading ? "Preparing..." : "Choose File"}
           </button>
         </div>
-      ) : (
-        <div className="bg-brand-surface border border-brand-border rounded-xl p-4 mb-6">
-          <MuxUploader
-            endpoint={uploadUrl}
-            onSuccess={(e: any) => {
-              setMuxAssetId(e.detail?.id ?? null);
-              toast.success("Video uploaded! Fill in the details below.");
-            }}
-            style={{ "--uploader-accent-color": "#53FC18" } as React.CSSProperties}
+      ) : !uploaded ? (
+        <div className="bg-yt-surface border border-yt-border rounded-xl p-6 mb-6 text-center">
+          <p className="text-yt-text font-semibold mb-4">Select your file to upload</p>
+          <input
+            type="file"
+            accept="video/*"
+            onChange={handleFileChange}
+            disabled={uploading}
+            className="block w-full text-sm text-yt-sub file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-yt-green file:text-black file:font-bold hover:file:bg-yt-green/80 cursor-pointer"
           />
+          {uploading && <p className="text-yt-green text-sm mt-3 animate-pulse">Uploading...</p>}
+        </div>
+      ) : (
+        <div className="bg-yt-green/10 border border-yt-green/30 rounded-xl p-4 mb-6 text-center">
+          <p className="text-yt-green font-semibold">Video uploaded! Fill in the details below.</p>
         </div>
       )}
 
-      {(uploadUrl || muxAssetId) && (
-        <div className="space-y-4 mt-6">
+      {/* Form — shown after upload zone is ready */}
+      {uploadUrl && (
+        <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1.5">Title *</label>
+            <label className="block text-sm font-medium text-yt-sub mb-1.5">Title *</label>
             <input
               type="text"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               placeholder="e.g. INSANE $50k slot session — Book of Dead"
-              className="w-full bg-brand-surface border border-brand-border rounded-lg px-4 py-2.5 text-sm text-white placeholder-brand-muted outline-none focus:border-brand-green"
+              className="w-full bg-yt-surface border border-yt-border rounded-lg px-4 py-2.5 text-sm text-yt-text placeholder:text-yt-faint outline-none focus:border-yt-green"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1.5">Description</label>
+            <label className="block text-sm font-medium text-yt-sub mb-1.5">Description</label>
             <textarea
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               rows={4}
               placeholder="Describe the session, casino, bonuses used..."
-              className="w-full bg-brand-surface border border-brand-border rounded-lg px-4 py-2.5 text-sm text-white placeholder-brand-muted outline-none focus:border-brand-green resize-none"
+              className="w-full bg-yt-surface border border-yt-border rounded-lg px-4 py-2.5 text-sm text-yt-text placeholder:text-yt-faint outline-none focus:border-yt-green resize-none"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1.5">Category</label>
+            <label className="block text-sm font-medium text-yt-sub mb-1.5">Category</label>
             <select
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="w-full bg-brand-surface border border-brand-border rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:border-brand-green"
+              className="w-full bg-yt-surface border border-yt-border rounded-lg px-4 py-2.5 text-sm text-yt-text outline-none focus:border-yt-green"
             >
               <option value="">Select category</option>
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1.5">Tags</label>
+            <label className="block text-sm font-medium text-yt-sub mb-1.5">Tags</label>
             <input
               type="text"
               value={form.tags}
               onChange={(e) => setForm({ ...form, tags: e.target.value })}
               placeholder="slots, bigwin, pragmatic (comma separated)"
-              className="w-full bg-brand-surface border border-brand-border rounded-lg px-4 py-2.5 text-sm text-white placeholder-brand-muted outline-none focus:border-brand-green"
+              className="w-full bg-yt-surface border border-yt-border rounded-lg px-4 py-2.5 text-sm text-yt-text placeholder:text-yt-faint outline-none focus:border-yt-green"
             />
           </div>
-          <div className="border-t border-brand-border pt-4">
-            <h3 className="text-sm font-semibold text-brand-gold mb-3">Monetisation Links</h3>
+
+          <div className="border-t border-yt-border pt-4">
+            <h3 className="text-sm font-semibold text-yellow-400 mb-3">Monetisation Links</h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-brand-muted mb-1">
-                  Casino Affiliate Link <span className="text-brand-gold">(earns revenue)</span>
+                <label className="block text-xs text-yt-sub mb-1">
+                  Casino Affiliate Link <span className="text-yellow-400">(earns revenue)</span>
                 </label>
                 <input
                   type="url"
                   value={form.affiliate_url}
                   onChange={(e) => setForm({ ...form, affiliate_url: e.target.value })}
                   placeholder="https://casino.com/?ref=yourcode"
-                  className="w-full bg-brand-surface border border-brand-border rounded-lg px-4 py-2.5 text-sm text-white placeholder-brand-muted outline-none focus:border-brand-gold"
+                  className="w-full bg-yt-surface border border-yt-border rounded-lg px-4 py-2.5 text-sm text-yt-text placeholder:text-yt-faint outline-none focus:border-yellow-400"
                 />
               </div>
               <div>
-                <label className="block text-xs text-brand-muted mb-1">Your Kick Channel URL</label>
+                <label className="block text-xs text-yt-sub mb-1">Your Kick Channel URL</label>
                 <input
                   type="url"
                   value={form.kick_url}
                   onChange={(e) => setForm({ ...form, kick_url: e.target.value })}
                   placeholder="https://kick.com/yourchannel"
-                  className="w-full bg-brand-surface border border-brand-border rounded-lg px-4 py-2.5 text-sm text-white placeholder-brand-muted outline-none focus:border-brand-green"
+                  className="w-full bg-yt-surface border border-yt-border rounded-lg px-4 py-2.5 text-sm text-yt-text placeholder:text-yt-faint outline-none focus:border-yt-green"
                 />
               </div>
             </div>
           </div>
+
+          {error && (
+            <div className="text-red-400 text-sm bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{error}</div>
+          )}
+
           <button
-            onClick={() => submitMut.mutate()}
-            disabled={!form.title || !muxAssetId || submitMut.isPending}
-            className="w-full py-3 bg-brand-green text-black font-bold rounded-lg hover:bg-brand-green/80 transition-colors disabled:opacity-40"
+            onClick={handleSubmit}
+            disabled={!form.title || !uploaded || submitting}
+            className="w-full py-3 bg-yt-green text-black font-bold rounded-lg hover:bg-yt-green/80 transition-colors disabled:opacity-40"
           >
-            {submitMut.isPending ? "Publishing..." : "Publish"}
+            {submitting ? "Publishing..." : "Publish"}
           </button>
         </div>
       )}
