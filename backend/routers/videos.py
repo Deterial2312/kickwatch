@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, desc, or_
+from sqlalchemy.orm import joinedload
 from datetime import datetime
 from core.database import get_db
 from core.auth import get_current_user, get_optional_user
@@ -48,7 +49,7 @@ async def list_videos(
     db: AsyncSession = Depends(get_db),
     user: dict | None = Depends(get_optional_user),
 ):
-    q = select(Video).join(Video.creator)
+    q = select(Video).options(joinedload(Video.creator)).join(Video.creator)
     if category:
         q = q.where(Video.category == category)
 
@@ -65,7 +66,7 @@ async def list_videos(
     videos = result.scalars().all()
 
     # Promoted strip
-    promo_q = select(Video).join(Video.creator).where(
+    promo_q = select(Video).options(joinedload(Video.creator)).join(Video.creator).where(
         Video.is_promoted == True,
         Video.promoted_until >= datetime.utcnow()
     ).limit(4)
@@ -85,7 +86,7 @@ async def get_video(
     user: dict | None = Depends(get_optional_user),
 ):
     result = await db.execute(
-        select(Video).join(Video.creator).where(Video.id == video_id)
+        select(Video).options(joinedload(Video.creator)).join(Video.creator).where(Video.id == video_id)
     )
     video = result.scalar_one_or_none()
     if not video:
