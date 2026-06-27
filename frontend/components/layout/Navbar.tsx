@@ -55,6 +55,11 @@ export default function Navbar() {
         </span>
       </Link>
 
+      {/* Kick.com logo */}
+      <a href="https://kick.com" target="_blank" rel="noopener noreferrer" className="shrink-0 flex items-center opacity-80 hover:opacity-100 transition-opacity">
+        <img src="https://kick.com/img/kick-logo.svg" alt="Kick" height={22} style={{height: "22px", width: "auto"}} />
+      </a>
+
       {/* Search — desktop */}
       <form onSubmit={submit} className="flex-1 max-w-[600px] mx-auto hidden md:flex items-center gap-2">
         <div className="flex flex-1 h-10 border border-yt-border rounded-full overflow-hidden focus-within:border-[#53FC18] transition-colors bg-yt-bg">
@@ -80,21 +85,6 @@ export default function Navbar() {
 
       {/* Right icons */}
       <div className="flex items-center gap-1 ml-auto">
-        {/* Kick.com link */}
-        <a
-          href="https://kick.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Watch on Kick"
-          className="w-9 h-9 rounded-full flex items-center justify-center transition-all hover:scale-110"
-          style={{background: "linear-gradient(135deg, #53FC18, #3dd10e)"}}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="black" xmlns="http://www.w3.org/2000/svg">
-            <path d="M2 2h4v6.5l4-6.5h5l-5 8 5.5 12H10L7 14.5 6 16v6H2V2Z"/>
-            <path d="M16 2h4v8l-4-4v-4ZM16 14l4-4v12h-4v-8Z"/>
-          </svg>
-        </a>
-
         {/* Mobile search */}
         <button onClick={() => setMobileSearch(true)} className="md:hidden w-10 h-10 rounded-full hover:bg-yt-hover flex items-center justify-center">
           <Search size={20} className="text-yt-sub" />
