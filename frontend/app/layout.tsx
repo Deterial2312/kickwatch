@@ -4,6 +4,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Sidebar from "@/components/layout/Sidebar";
+import MobileNav from "@/components/layout/MobileNav";
 import ReactQueryProvider from "@/components/layout/ReactQueryProvider";
 
 export const metadata: Metadata = {
@@ -47,10 +48,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Navbar />
             <div className="flex pt-14">
               <Sidebar />
-              <main className="flex-1 min-w-0 min-h-[calc(100vh-56px)]">
+              <main className="flex-1 min-w-0 min-h-[calc(100vh-56px)] pb-16 md:pb-0">
                 {children}
               </main>
             </div>
+            <MobileNav />
             <Toaster
               position="bottom-right"
               toastOptions={{
