@@ -27,7 +27,7 @@ def _video_to_dict(v: Video, user_id: str | None = None, liked_ids: set | None =
         "kick_url": v.kick_url,
         "is_promoted": v.is_promoted,
         "user_liked": v.id in (liked_ids or set()),
-        "created_at": v.created_at.isoformat(),
+        "created_at": v.created_at.isoformat() if v.created_at else None,
         "creator": {
             "id": v.creator.id,
             "username": v.creator.username,
