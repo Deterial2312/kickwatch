@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     clerk_publishable_key: str = ""
     # Separate webhook signing secret from Clerk dashboard → Webhooks → Signing Secret (whsec_...)
     clerk_webhook_secret: str = ""
+    # JWT issuer — Clerk dashboard → API Keys → JWT issuer (e.g. https://your-app.clerk.accounts.dev)
+    clerk_issuer: str = ""
     mux_token_id: str = ""
     mux_token_secret: str = ""
     stripe_secret_key: str = ""

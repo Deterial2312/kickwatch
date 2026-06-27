@@ -1,12 +1,13 @@
 """Clerk webhook — syncs new users into the DB automatically."""
 from fastapi import APIRouter, Request, HTTPException, Header
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 from svix.webhooks import Webhook, WebhookVerificationError
 from core.database import AsyncSessionLocal
 from core.config import settings
 from models.models import User
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
+
 
 @router.post("/clerk")
 async def clerk_webhook(
@@ -31,6 +32,11 @@ async def clerk_webhook(
     if event["type"] == "user.created":
         data = event["data"]
         async with AsyncSessionLocal() as db:
+            # Idempotency: skip if user already exists (Svix may retry on timeout)
+            existing = await db.execute(select(User).where(User.id == data["id"]))
+            if existing.scalar_one_or_none():
+                return {"received": True}
+
             user = User(
                 id=data["id"],
                 username=data.get("username") or data["id"][:12],

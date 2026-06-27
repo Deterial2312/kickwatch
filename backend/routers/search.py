@@ -1,16 +1,19 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, desc
 from core.database import get_db
 from models.models import Video, User
+from main import limiter
 
 router = APIRouter(prefix="/search", tags=["search"])
 
 
 @router.get("")
+@limiter.limit("60/minute")
 async def search(
-    q: str = Query(""),
-    category: str = Query(""),
+    request: Request,
+    q: str = Query("", max_length=200),
+    category: str = Query("", max_length=64),
     db: AsyncSession = Depends(get_db),
 ):
     videos, creators = [], []

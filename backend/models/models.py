@@ -114,11 +114,13 @@ class Subscription(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=new_uuid)
     subscriber_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     creator_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
-    stripe_subscription_id: Mapped[str | None] = mapped_column(String)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String, unique=True)
     is_premium: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
     subscriber: Mapped["User"] = relationship(foreign_keys=[subscriber_id], back_populates="subscriptions_given")
+
+    __table_args__ = (UniqueConstraint("subscriber_id", "creator_id", name="uq_subscription"),)
 
 
 class AffiliateClick(Base):

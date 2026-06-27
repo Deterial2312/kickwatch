@@ -178,19 +178,24 @@ async def stripe_webhook(
         meta = session.get("metadata", {})
 
         if meta.get("type") == "premium_subscription":
-            sub = Subscription(
-                subscriber_id=meta["subscriber_id"],
-                creator_id=meta["creator_id"],
-                stripe_subscription_id=session.get("subscription"),
-                is_premium=True,
+            stripe_sub_id = session.get("subscription")
+            # Idempotency: skip if this Stripe subscription was already recorded
+            existing_sub = await db.execute(
+                select(Subscription).where(Subscription.stripe_subscription_id == stripe_sub_id)
             )
-            db.add(sub)
-            # Update creator subscriber count
-            creator = await db.execute(select(User).where(User.id == meta["creator_id"]))
-            c = creator.scalar_one_or_none()
-            if c:
-                c.subscriber_count += 1
-            await db.commit()
+            if not existing_sub.scalar_one_or_none():
+                sub = Subscription(
+                    subscriber_id=meta["subscriber_id"],
+                    creator_id=meta["creator_id"],
+                    stripe_subscription_id=stripe_sub_id,
+                    is_premium=True,
+                )
+                db.add(sub)
+                creator = await db.execute(select(User).where(User.id == meta["creator_id"]))
+                c = creator.scalar_one_or_none()
+                if c:
+                    c.subscriber_count += 1
+                await db.commit()
 
         elif meta.get("type") == "clip_boost":
             video_result = await db.execute(select(Video).where(Video.id == meta["video_id"]))

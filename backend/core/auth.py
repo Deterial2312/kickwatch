@@ -33,15 +33,34 @@ async def get_current_user(
     token = credentials.credentials
     try:
         jwks = await _get_jwks()
-        # Find the matching key
-        unverified = jwt.get_unverified_header(token)
-        key = next((k for k in jwks["keys"] if k["kid"] == unverified["kid"]), None)
+        unverified_header = jwt.get_unverified_header(token)
+        key = next((k for k in jwks["keys"] if k["kid"] == unverified_header["kid"]), None)
         if not key:
-            raise HTTPException(status_code=401, detail="Unknown token key")
-        payload = jwt.decode(token, key, algorithms=["RS256"], options={"verify_aud": False})
+            # Key not in cache — try a fresh fetch in case Clerk just rotated
+            global _jwks_cache
+            _jwks_cache = None
+            jwks = await _get_jwks()
+            key = next((k for k in jwks["keys"] if k["kid"] == unverified_header["kid"]), None)
+        if not key:
+            raise HTTPException(status_code=401, detail="Unknown signing key")
+        payload = jwt.decode(
+            token,
+            key,
+            algorithms=["RS256"],
+            options={
+                "verify_aud": False,   # Clerk tokens don't use aud
+                "verify_exp": True,    # always enforce expiry
+                "verify_nbf": True,    # enforce not-before
+                "verify_iat": True,    # enforce issued-at
+            },
+        )
+        # Verify the token came from our Clerk instance
+        expected_iss = settings.clerk_issuer
+        if expected_iss and payload.get("iss") != expected_iss:
+            raise HTTPException(status_code=401, detail="Invalid token issuer")
         return payload
     except JWTError as e:
-        raise HTTPException(status_code=401, detail=f"Invalid token: {e}")
+        raise HTTPException(status_code=401, detail="Invalid token")
 
 async def get_optional_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)

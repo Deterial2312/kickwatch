@@ -23,16 +23,23 @@ def upgrade():
         sa.UniqueConstraint("video_id", "viewer_key", name="uq_video_view"),
     )
 
-    # Add unique constraint to video_likes if it doesn't already exist
-    try:
-        op.create_unique_constraint("uq_video_like", "video_likes", ["video_id", "user_id"])
-    except Exception:
-        pass  # constraint already exists on existing deployments
+    for constraint, table, cols in [
+        ("uq_video_like", "video_likes", ["video_id", "user_id"]),
+        ("uq_subscription", "subscriptions", ["subscriber_id", "creator_id"]),
+    ]:
+        try:
+            op.create_unique_constraint(constraint, table, cols)
+        except Exception:
+            pass  # already exists
 
 
 def downgrade():
     op.drop_table("video_views")
-    try:
-        op.drop_constraint("uq_video_like", "video_likes")
-    except Exception:
-        pass
+    for constraint, table in [
+        ("uq_video_like", "video_likes"),
+        ("uq_subscription", "subscriptions"),
+    ]:
+        try:
+            op.drop_constraint(constraint, table)
+        except Exception:
+            pass

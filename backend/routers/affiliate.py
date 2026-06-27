@@ -7,14 +7,18 @@ from core.database import get_db
 from core.auth import get_optional_user
 from models.models import Video, AffiliateClick
 from core.config import settings
+from main import limiter, _real_ip
 
 router = APIRouter(prefix="/affiliate", tags=["affiliate"])
 
+_SAFE_SCHEMES = {"http", "https"}
+
 
 @router.post("/click/{video_id}")
+@limiter.limit("30/minute")
 async def track_click(
-    video_id: str,
     request: Request,
+    video_id: str,
     db: AsyncSession = Depends(get_db),
     user: dict | None = Depends(get_optional_user),
 ):
@@ -23,9 +27,16 @@ async def track_click(
     if not video or not video.affiliate_url:
         raise HTTPException(404, "No affiliate link for this video")
 
-    # Hash the IP for privacy (no raw IP stored)
-    client_ip = request.client.host if request.client else "unknown"
-    ip_hash = hashlib.sha256(client_ip.encode()).hexdigest()
+    # Reject non-http(s) affiliate URLs (blocks javascript:, data:, etc.)
+    try:
+        from urllib.parse import urlparse
+        scheme = urlparse(video.affiliate_url).scheme.lower()
+    except Exception:
+        scheme = ""
+    if scheme not in _SAFE_SCHEMES:
+        raise HTTPException(400, "Invalid affiliate URL")
+
+    ip_hash = hashlib.sha256(_real_ip(request).encode()).hexdigest()
 
     click = AffiliateClick(
         video_id=video_id,
@@ -36,5 +47,4 @@ async def track_click(
     db.add(click)
     await db.commit()
 
-    # The frontend opens the URL directly — we just record the click
     return {"destination": video.affiliate_url}

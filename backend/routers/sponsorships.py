@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 from core.database import get_db
 from core.auth import get_current_user
 from models.models import User, SponsorshipListing
+from main import limiter
 
 router = APIRouter(prefix="/sponsorships", tags=["sponsorships"])
 
@@ -37,7 +38,7 @@ async def list_sponsorships(db: AsyncSession = Depends(get_db)):
                 "bio": c.bio,
                 "subscriber_count": c.subscriber_count,
                 "total_views": c.total_views,
-                "contact_email": c.contact_email,
+                # contact_email deliberately omitted — direct via sponsors@kickwatch.tv
                 "categories": [cat.strip() for cat in c.bio.split(",")[:3]] if c.bio else [],
             }
             for c in creators
@@ -48,7 +49,7 @@ async def list_sponsorships(db: AsyncSession = Depends(get_db)):
                 "brand_name": l.brand_name,
                 "description": l.description,
                 "budget_range": l.budget_range,
-                "contact_email": l.contact_email,
+                # contact_email omitted from public listing
             }
             for l in listings
         ],
@@ -56,15 +57,17 @@ async def list_sponsorships(db: AsyncSession = Depends(get_db)):
 
 
 class SponsorshipIn(BaseModel):
-    brand_name: str
-    description: str
-    budget_range: str = ""
-    contact_email: str
-    categories: str = ""
+    brand_name: str = Field(..., min_length=1, max_length=128)
+    description: str = Field(..., min_length=1, max_length=2000)
+    budget_range: str = Field("", max_length=64)
+    contact_email: EmailStr
+    categories: str = Field("", max_length=256)
 
 
 @router.post("")
+@limiter.limit("5/minute")
 async def create_listing(
+    request: Request,
     payload: SponsorshipIn,
     db: AsyncSession = Depends(get_db),
     user: dict = Depends(get_current_user),
@@ -73,7 +76,7 @@ async def create_listing(
         brand_name=payload.brand_name,
         description=payload.description,
         budget_range=payload.budget_range or None,
-        contact_email=payload.contact_email,
+        contact_email=str(payload.contact_email),
         categories=payload.categories or None,
     )
     db.add(listing)

@@ -1,6 +1,7 @@
 """Handles Mux upload URL generation and video/clip record creation."""
-from fastapi import APIRouter, Depends, Form, HTTPException
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
+from urllib.parse import urlparse
 from pydantic import BaseModel
 import mux_python
 from mux_python.rest import ApiException
@@ -9,6 +10,19 @@ from core.auth import get_current_user
 from core.config import settings
 from models.models import Video, Clip, User
 from sqlalchemy import select
+from main import limiter
+
+_SAFE_SCHEMES = {"http", "https"}
+
+def _validate_url(url: str, field: str) -> None:
+    if not url:
+        return
+    try:
+        scheme = urlparse(url).scheme.lower()
+    except Exception:
+        scheme = ""
+    if scheme not in _SAFE_SCHEMES:
+        raise HTTPException(400, f"Invalid URL scheme for {field}")
 
 router = APIRouter(tags=["upload"])
 
@@ -24,7 +38,9 @@ class UploadUrlRequest(BaseModel):
 
 
 @router.post("/mux/upload-url")
+@limiter.limit("20/hour")
 async def get_mux_upload_url(
+    request: Request,
     payload: UploadUrlRequest,
     user: dict = Depends(get_current_user),
 ):
@@ -38,7 +54,7 @@ async def get_mux_upload_url(
                         playback_policy=[mux_python.PlaybackPolicy.PUBLIC],
                         mp4_support="standard",
                     ),
-                    cors_origin="*",
+                    cors_origin=settings.frontend_url,  # locked to our frontend, not wildcard
                 )
             )
             return {
@@ -70,18 +86,24 @@ async def poll_mux_upload(
 
 
 @router.post("/videos")
+@limiter.limit("10/hour")
 async def create_video(
-    title: str = Form(...),
-    description: str = Form(""),
-    category: str = Form(""),
-    tags: str = Form(""),
-    affiliate_url: str = Form(""),
-    kick_url: str = Form(""),
+    request: Request,
+    title: str = Form(..., max_length=256),
+    description: str = Form("", max_length=5000),
+    category: str = Form("", max_length=64),
+    tags: str = Form("", max_length=256),
+    affiliate_url: str = Form("", max_length=2048),
+    kick_url: str = Form("", max_length=2048),
     type: str = Form("video"),
     mux_asset_id: str = Form(""),
     db: AsyncSession = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
+    _validate_url(affiliate_url, "affiliate_url")
+    _validate_url(kick_url, "kick_url")
+    if type not in ("video", "clip"):
+        raise HTTPException(400, "type must be 'video' or 'clip'")
     user_id = user["sub"]
 
     # Ensure user exists in DB

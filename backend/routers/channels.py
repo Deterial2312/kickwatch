@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func
+from sqlalchemy.exc import IntegrityError
 from core.database import get_db
 from core.auth import get_current_user, get_optional_user
 from models.models import User, Video, Subscription
+from main import limiter
 
 router = APIRouter(prefix="/channels", tags=["channels"])
 
@@ -93,7 +95,9 @@ async def get_channel_videos(
 
 
 @router.post("/{channel_id}/subscribe")
+@limiter.limit("20/minute")
 async def subscribe(
+    request: Request,
     channel_id: str,
     db: AsyncSession = Depends(get_db),
     user: dict = Depends(get_current_user),
@@ -101,23 +105,22 @@ async def subscribe(
     if user["sub"] == channel_id:
         raise HTTPException(400, "Cannot subscribe to yourself")
 
-    existing = await db.execute(
-        select(Subscription).where(
-            Subscription.subscriber_id == user["sub"],
-            Subscription.creator_id == channel_id,
-        )
-    )
-    if existing.scalar_one_or_none():
-        return {"subscribed": True}
-
-    sub = Subscription(subscriber_id=user["sub"], creator_id=channel_id)
-    db.add(sub)
-
-    # Increment counter
     creator_result = await db.execute(select(User).where(User.id == channel_id))
-    creator = creator_result.scalar_one_or_none()
-    if creator:
-        creator.subscriber_count += 1
+    if not creator_result.scalar_one_or_none():
+        raise HTTPException(404, "Channel not found")
 
-    await db.commit()
+    try:
+        sub = Subscription(subscriber_id=user["sub"], creator_id=channel_id)
+        db.add(sub)
+        await db.flush()
+        # Atomic increment only if insert succeeded
+        await db.execute(
+            User.__table__.update()
+            .where(User.id == channel_id)
+            .values(subscriber_count=User.subscriber_count + 1)
+        )
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()  # already subscribed
+
     return {"subscribed": True}
