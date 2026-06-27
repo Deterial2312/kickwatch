@@ -56,6 +56,15 @@ const DEMO_VIDEOS: Record<string, any> = Object.fromEntries(
   ])
 );
 
+function KickLogo({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 2h4v6.5l4-6.5h5l-5 8 5.5 12H10L7 14.5 6 16v6H2V2Z"/>
+      <path d="M16 2h4v8l-4-4v-4ZM16 14l4-4v12h-4v-8Z"/>
+    </svg>
+  );
+}
+
 function fmtViews(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K`;
@@ -257,7 +266,7 @@ export default function VideoPage() {
                     className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold text-black transition-all"
                     style={{background: "linear-gradient(135deg, #53FC18, #3dd10e)", boxShadow: "0 0 20px rgba(83,252,24,0.25)"}}
                   >
-                    <ExternalLink size={12} /> Kick
+                    <KickLogo size={14} /> Watch on Kick
                   </a>
                 )}
               </div>
@@ -386,6 +395,27 @@ export default function VideoPage() {
 
           {/* ── RIGHT COLUMN — Suggested Videos ── */}
           <div className="w-[360px] shrink-0 sticky top-20 self-start max-h-[calc(100vh-6rem)] overflow-y-auto pr-1">
+            {/* Kick.com banner */}
+            <a
+              href="https://kick.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 p-3 rounded-xl mb-4 group transition-all"
+              style={{background: "linear-gradient(135deg, rgba(83,252,24,0.12), rgba(83,252,24,0.04))", border: "1px solid rgba(83,252,24,0.25)"}}
+            >
+              <div
+                className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-black"
+                style={{background: "linear-gradient(135deg, #53FC18, #3dd10e)"}}
+              >
+                <KickLogo size={20} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-black text-yt-text group-hover:text-yt-green transition-colors">Watch live on Kick</p>
+                <p className="text-xs text-yt-faint">kick.com</p>
+              </div>
+              <ExternalLink size={14} className="text-yt-faint ml-auto shrink-0 group-hover:text-yt-green transition-colors" />
+            </a>
+
             <h3 className="text-sm font-bold text-yt-sub uppercase tracking-wider mb-3">Up Next</h3>
             <div className="space-y-3">
               {suggested.map((v: any) => (
