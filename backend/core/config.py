@@ -1,9 +1,12 @@
+import os
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://postgres:password@localhost:5432/highroller"
     clerk_secret_key: str = ""
     clerk_publishable_key: str = ""
+    # Separate webhook signing secret from Clerk dashboard → Webhooks → Signing Secret (whsec_...)
+    clerk_webhook_secret: str = ""
     mux_token_id: str = ""
     mux_token_secret: str = ""
     stripe_secret_key: str = ""
@@ -11,9 +14,10 @@ class Settings(BaseSettings):
     stripe_subscription_price_id: str = ""
     stripe_platform_monthly_price_id: str = ""
     stripe_platform_annual_price_id: str = ""
-    platform_affiliate_cut: float = 0.15  # 15% cut on affiliate clicks
+    platform_affiliate_cut: float = 0.15
     frontend_url: str = "http://localhost:3000"
     redis_url: str = "redis://localhost:6379"
+    environment: str = "development"  # set to "production" on Railway
 
     class Config:
         env_file = ".env"

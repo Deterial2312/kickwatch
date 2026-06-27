@@ -13,11 +13,12 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from core.database import get_db
 from core.auth import get_current_user
 from core.config import settings
 from models.models import User, Video, Subscription, PromotedContent
+from main import limiter
 
 stripe.api_key = settings.stripe_secret_key
 
@@ -30,15 +31,17 @@ class SubscribeRequest(BaseModel):
 
 class BoostRequest(BaseModel):
     video_id: str
-    budget: float  # USD
+    budget: float = Field(..., ge=10, le=10000)  # $10 min, $10k max
 
 
 class PlatformSubscribeRequest(BaseModel):
-    price_id: str
+    price_id: str = Field(..., min_length=1)
 
 
 @router.post("/subscribe")
+@limiter.limit("5/minute")
 async def create_subscription(
+    request: Request,
     payload: SubscribeRequest,
     db: AsyncSession = Depends(get_db),
     user: dict = Depends(get_current_user),
@@ -77,7 +80,9 @@ async def create_subscription(
 
 
 @router.post("/platform-subscribe")
+@limiter.limit("5/minute")
 async def platform_subscribe(
+    request: Request,
     payload: PlatformSubscribeRequest,
     db: AsyncSession = Depends(get_db),
     user: dict = Depends(get_current_user),
@@ -99,7 +104,9 @@ async def platform_subscribe(
         await db.commit()
 
     allowed_prices = {settings.stripe_platform_monthly_price_id, settings.stripe_platform_annual_price_id}
-    if payload.price_id not in allowed_prices:
+    # Guard: if price env vars aren't set, the set contains empty strings — reject all
+    allowed_prices.discard("")
+    if not allowed_prices or payload.price_id not in allowed_prices:
         raise HTTPException(400, "Invalid price ID")
 
     session = stripe.checkout.Session.create(
@@ -114,14 +121,20 @@ async def platform_subscribe(
 
 
 @router.post("/boost")
+@limiter.limit("10/minute")
 async def boost_clip(
+    request: Request,
     payload: BoostRequest,
     db: AsyncSession = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
     """Pay to promote a video in the feed."""
-    if payload.budget < 10:
-        raise HTTPException(400, "Minimum boost budget is $10")
+    video_result = await db.execute(select(Video).where(Video.id == payload.video_id))
+    video = video_result.scalar_one_or_none()
+    if not video:
+        raise HTTPException(404, "Video not found")
+    if video.creator_id != user["sub"]:
+        raise HTTPException(403, "You can only boost your own videos")
 
     session = stripe.checkout.Session.create(
         mode="payment",
@@ -183,9 +196,9 @@ async def stripe_webhook(
             video_result = await db.execute(select(Video).where(Video.id == meta["video_id"]))
             video = video_result.scalar_one_or_none()
             if video:
-                budget = float(meta.get("budget", 10))
-                # $1 per day of promotion
-                days = max(1, int(budget))
+                budget = min(float(meta.get("budget", 10)), 10000)
+                # $1 per day of promotion, capped at 365 days
+                days = min(max(1, int(budget)), 365)
                 video.is_promoted = True
                 video.promoted_until = datetime.utcnow() + timedelta(days=days)
                 db.add(PromotedContent(

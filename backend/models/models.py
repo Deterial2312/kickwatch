@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from sqlalchemy import (
     String, Text, Integer, Float, Boolean, DateTime, ForeignKey,
-    Enum as SAEnum
+    Enum as SAEnum, UniqueConstraint
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -167,3 +167,18 @@ class VideoLike(Base):
     video_id: Mapped[str] = mapped_column(ForeignKey("videos.id"))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+    __table_args__ = (UniqueConstraint("video_id", "user_id", name="uq_video_like"),)
+
+
+class VideoView(Base):
+    """Deduplicates view counts — one row per (video, viewer_key)."""
+    __tablename__ = "video_views"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_uuid)
+    video_id: Mapped[str] = mapped_column(ForeignKey("videos.id"), index=True)
+    # Clerk user ID for authenticated users; hashed IP for guests
+    viewer_key: Mapped[str] = mapped_column(String(128), index=True)
+    viewed_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+    __table_args__ = (UniqueConstraint("video_id", "viewer_key", name="uq_video_view"),)

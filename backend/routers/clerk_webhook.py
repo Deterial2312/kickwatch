@@ -8,9 +8,6 @@ from models.models import User
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
-CLERK_WEBHOOK_SECRET = settings.clerk_secret_key  # set CLERK_WEBHOOK_SECRET in env separately if needed
-
-
 @router.post("/clerk")
 async def clerk_webhook(
     request: Request,
@@ -18,8 +15,10 @@ async def clerk_webhook(
     svix_timestamp: str = Header(None),
     svix_signature: str = Header(None),
 ):
+    if not settings.clerk_webhook_secret:
+        raise HTTPException(500, "Webhook secret not configured")
     body = await request.body()
-    wh = Webhook(settings.clerk_secret_key)
+    wh = Webhook(settings.clerk_webhook_secret)
     try:
         event = wh.verify(body, {
             "svix-id": svix_id,

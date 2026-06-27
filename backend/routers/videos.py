@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, desc, or_
 from sqlalchemy.orm import joinedload
 from datetime import datetime
 from core.database import get_db
 from core.auth import get_current_user, get_optional_user
-from models.models import Video, User, VideoLike, Comment
-from pydantic import BaseModel
+from models.models import Video, User, VideoLike, Comment, VideoView
+from pydantic import BaseModel, Field
+from main import limiter
 
 router = APIRouter(prefix="/videos", tags=["videos"])
 
@@ -82,6 +83,7 @@ async def list_videos(
 @router.get("/{video_id}")
 async def get_video(
     video_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     user: dict | None = Depends(get_optional_user),
 ):
@@ -92,9 +94,15 @@ async def get_video(
     if not video:
         raise HTTPException(404, "Video not found")
 
-    # Increment view count
-    video.views += 1
-    video.creator.total_views += 1
+    # Count view only once per authenticated user per video; fall back to IP for guests
+    viewer_key = user["sub"] if user else request.client.host
+    existing_view = await db.execute(
+        select(VideoView).where(VideoView.video_id == video_id, VideoView.viewer_key == viewer_key)
+    )
+    if not existing_view.scalar_one_or_none():
+        db.add(VideoView(video_id=video_id, viewer_key=viewer_key))
+        video.views += 1
+        video.creator.total_views += 1
     await db.commit()
 
     liked_ids: set = set()
@@ -143,10 +151,16 @@ async def like_video(
 
 
 @router.get("/{video_id}/comments")
-async def get_comments(video_id: str, db: AsyncSession = Depends(get_db)):
+async def get_comments(
+    video_id: str,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(
         select(Comment).join(Comment.user).where(Comment.video_id == video_id)
         .order_by(desc(Comment.created_at))
+        .limit(limit).offset(offset)
     )
     comments = result.scalars().all()
     return [
@@ -166,17 +180,17 @@ async def get_comments(video_id: str, db: AsyncSession = Depends(get_db)):
 
 
 class CommentIn(BaseModel):
-    body: str
+    body: str = Field(..., min_length=1, max_length=2000)
 
 @router.post("/{video_id}/comments")
+@limiter.limit("10/minute")
 async def post_comment(
+    request: Request,
     video_id: str,
     payload: CommentIn,
     db: AsyncSession = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    if not payload.body.strip():
-        raise HTTPException(400, "Comment cannot be empty")
     comment = Comment(video_id=video_id, user_id=user["sub"], body=payload.body.strip())
     db.add(comment)
     await db.commit()

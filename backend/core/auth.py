@@ -1,4 +1,5 @@
 """Clerk JWT verification for FastAPI."""
+import time
 import httpx
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -7,19 +8,22 @@ from .config import settings
 
 bearer = HTTPBearer(auto_error=False)
 
-_jwks_cache: dict | None = None
+_JWKS_TTL = 3600  # re-fetch keys every hour so key rotations are handled
+_jwks_cache: tuple[dict, float] | None = None
 
 async def _get_jwks() -> dict:
     global _jwks_cache
-    if _jwks_cache:
-        return _jwks_cache
-    async with httpx.AsyncClient() as client:
+    now = time.monotonic()
+    if _jwks_cache and now - _jwks_cache[1] < _JWKS_TTL:
+        return _jwks_cache[0]
+    async with httpx.AsyncClient(timeout=10) as client:
         r = await client.get("https://api.clerk.com/v1/jwks", headers={
             "Authorization": f"Bearer {settings.clerk_secret_key}"
         })
         r.raise_for_status()
-        _jwks_cache = r.json()
-        return _jwks_cache
+        data = r.json()
+        _jwks_cache = (data, now)
+        return data
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer)
