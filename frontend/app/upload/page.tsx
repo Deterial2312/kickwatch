@@ -1,248 +1,376 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { Upload, Video, Scissors, CheckCircle } from "lucide-react";
+import { Upload, Video, Scissors, X, Hash, DollarSign } from "lucide-react";
 
 const CATEGORIES = [
   "Slots", "Sports Betting", "Poker", "Crash Games",
   "Blackjack", "Roulette", "Live Casino", "Baccarat",
+  "Big Wins", "Bonuses", "High Rollers", "Strategy",
 ];
 
-type UploadType = "video" | "clip";
+const SUGGESTED_TAGS = [
+  "slots", "casino", "gambling", "bigwin", "bonus", "jackpot",
+  "roulette", "poker", "blackjack", "crashgame", "sportsbetting",
+  "roshtein", "stake", "highroller", "freespins", "multiplier",
+];
+
+type UploadType = "video" | "short";
 
 export default function UploadPage() {
   const router = useRouter();
   const { getToken } = useAuth();
-  const [type, setType] = useState<UploadType>("video");
-  const [uploadUrl, setUploadUrl] = useState<string | null>(null);
-  const [muxAssetId, setMuxAssetId] = useState<string | null>(null);
-  const [uploadId, setUploadId] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [uploaded, setUploaded] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [form, setForm] = useState({
-    title: "", description: "", category: "", tags: "", affiliate_url: "", kick_url: "",
-  });
 
-  async function getUploadUrl() {
-    setError(""); setUploading(true);
+  const [type, setType] = useState<UploadType>("video");
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
+  const [affiliateUrl, setAffiliateUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [done, setDone] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const addTag = (raw: string) => {
+    const tag = raw.replace(/^#/, "").trim().toLowerCase().replace(/\s+/g, "");
+    if (tag && !tags.includes(tag) && tags.length < 15) {
+      setTags([...tags, tag]);
+    }
+    setTagInput("");
+  };
+
+  const onTagKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (["Enter", ",", " "].includes(e.key)) {
+      e.preventDefault();
+      addTag(tagInput);
+    } else if (e.key === "Backspace" && !tagInput && tags.length) {
+      setTags(tags.slice(0, -1));
+    }
+  };
+
+  const removeTag = (t: string) => setTags(tags.filter(x => x !== t));
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file || !title.trim()) return;
+    setUploading(true);
+    setProgress(5);
+
     try {
       const token = await getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/mux/upload-url`, {
+      const API = process.env.NEXT_PUBLIC_API_URL;
+
+      // Step 1: get Mux direct upload URL
+      const res = await fetch(`${API}/mux/upload-url`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ type }),
+        body: JSON.stringify({ type: type === "short" ? "clip" : "video" }),
       });
-      if (!res.ok) throw new Error("Failed");
-      const data = await res.json();
-      setUploadUrl(data.upload_url);
-      setUploadId(data.upload_id ?? null);
-    } catch { setError("Failed to get upload URL. Make sure you are signed in."); }
-    finally { setUploading(false); }
-  }
+      if (!res.ok) throw new Error("Failed to get upload URL");
+      const { upload_url, upload_id } = await res.json();
+      setProgress(15);
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !uploadUrl) return;
-    setUploading(true); setError("");
-    try {
-      const res = await fetch(uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
-      if (!res.ok) throw new Error("Upload failed");
-      if (uploadId) {
-        const token = await getToken();
-        let assetId: string | null = null;
-        for (let i = 0; i < 30; i++) {
-          await new Promise((r) => setTimeout(r, 2000));
-          const pollRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/mux/upload/${uploadId}`, { headers: { Authorization: `Bearer ${token}` } });
-          if (pollRes.ok) {
-            const pollData = await pollRes.json();
-            if (pollData.status === "asset_created" && pollData.asset_id) { assetId = pollData.asset_id; break; }
-            if (pollData.status === "errored") throw new Error("Mux processing error");
-          }
+      // Step 2: upload file directly to Mux
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) setProgress(15 + Math.round((ev.loaded / ev.total) * 70));
+        };
+        xhr.onload = () => (xhr.status === 200 || xhr.status === 201 ? resolve() : reject(new Error("Upload failed")));
+        xhr.onerror = () => reject(new Error("Upload error"));
+        xhr.open("PUT", upload_url);
+        xhr.send(file);
+      });
+      setProgress(88);
+
+      // Step 3: poll until Mux creates the asset
+      let assetId: string | null = null;
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 3000));
+        const poll = await fetch(`${API}/mux/upload/${upload_id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (poll.ok) {
+          const data = await poll.json();
+          if (data.status === "asset_created" && data.asset_id) { assetId = data.asset_id; break; }
+          if (data.status === "errored") throw new Error("Mux processing failed");
         }
-        if (assetId) setMuxAssetId(assetId);
       }
-      setUploaded(true);
-    } catch { setError("Upload failed. Please try again."); }
-    finally { setUploading(false); }
-  }
+      setProgress(94);
 
-  async function handleSubmit() {
-    if (!form.title) return;
-    setSubmitting(true); setError("");
-    try {
-      const payload = new FormData();
-      Object.entries(form).forEach(([k, v]) => payload.append(k, v));
-      payload.append("type", type);
-      if (muxAssetId) payload.append("mux_asset_id", muxAssetId);
-      const token = await getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/videos`, {
-        method: "POST", headers: { Authorization: `Bearer ${token}` }, body: payload,
+      // Step 4: save video record to DB
+      const form = new FormData();
+      form.append("title", title.trim());
+      form.append("description", description.trim());
+      form.append("category", category);
+      form.append("tags", tags.join(","));
+      form.append("affiliate_url", affiliateUrl.trim());
+      form.append("type", type === "short" ? "clip" : "video");
+      if (assetId) form.append("mux_asset_id", assetId);
+
+      await fetch(`${API}/videos`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
       });
-      if (!res.ok) throw new Error("Submit failed");
-      const data = await res.json();
-      router.push(type === "clip" ? "/clips" : `/video/${data.id}`);
-    } catch { setError("Submission failed. Please try again."); }
-    finally { setSubmitting(false); }
+
+      setProgress(100);
+      setDone(true);
+    } catch (err) {
+      console.error(err);
+      alert(err instanceof Error ? err.message : "Something went wrong");
+      setUploading(false);
+    }
   }
 
-  const inputClass = "w-full bg-transparent text-sm text-yt-text placeholder:text-yt-faint outline-none py-2.5 px-4 rounded-xl transition-colors";
-  const inputStyle = {background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.1)"};
-  const inputFocus = (e: React.FocusEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>) => {
+  const inputStyle = {
+    background: "rgba(255,255,255,0.04)",
+    border: "1px solid rgba(255,255,255,0.1)",
+    borderRadius: "12px",
+    color: "#f1f1f1",
+    outline: "none",
+    transition: "border-color 0.15s",
+  };
+
+  const focusBorder = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     e.target.style.borderColor = "#53FC18";
   };
-  const inputBlur = (e: React.FocusEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>) => {
+  const blurBorder = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     e.target.style.borderColor = "rgba(255,255,255,0.1)";
   };
 
-  return (
-    <div className="min-h-screen bg-yt-bg py-8 px-4">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-black text-yt-text tracking-tight mb-1">Upload Content</h1>
-          <p className="text-yt-sub text-sm">Share your gambling streams and clips with the world</p>
+  if (done) {
+    return (
+      <div className="min-h-screen bg-yt-bg flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6"
+            style={{background: "rgba(83,252,24,0.12)", border: "2px solid rgba(83,252,24,0.4)"}}>
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+              <path d="M5 13l4 4L19 7" stroke="#53FC18" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </div>
+          <h2 className="text-2xl font-black text-yt-text mb-2">Upload Complete!</h2>
+          <p className="text-yt-sub mb-6 text-sm">Your {type === "short" ? "short" : "video"} is processing and will be live shortly.</p>
+          <div className="flex gap-3 justify-center">
+            <button onClick={() => router.push("/")}
+              className="px-6 py-2.5 rounded-full text-sm font-bold bg-yt-surface border border-yt-border text-yt-text hover:bg-yt-hover transition-colors">
+              Home
+            </button>
+            <button onClick={() => { setDone(false); setFile(null); setTitle(""); setDescription(""); setTags([]); setProgress(0); }}
+              className="px-6 py-2.5 rounded-full text-sm font-bold text-black transition-all"
+              style={{background: "linear-gradient(135deg, #53FC18, #3dd10e)", boxShadow: "0 4px 16px rgba(83,252,24,0.3)"}}>
+              Upload Another
+            </button>
+          </div>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-yt-bg py-10 px-4">
+      <div className="max-w-2xl mx-auto">
+        <h1 className="text-2xl font-black text-yt-text mb-1">Upload Content</h1>
+        <p className="text-sm text-yt-sub mb-8">Share your gambling streams and clips with the world</p>
 
         {/* Type selector */}
-        <div className="flex rounded-2xl overflow-hidden mb-6 p-1" style={{background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)"}}>
-          {(["video", "clip"] as UploadType[]).map((t) => (
+        <div className="flex gap-3 mb-8 p-1 rounded-2xl" style={{background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.07)"}}>
+          {([["video", "Video", Video], ["short", "Short", Scissors]] as const).map(([val, label, Icon]) => (
             <button
-              key={t}
-              onClick={() => { setType(t); setUploadUrl(null); setMuxAssetId(null); setUploaded(false); }}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 font-bold text-sm rounded-xl transition-all duration-200"
-              style={type === t
-                ? {background:"linear-gradient(135deg,#53FC18,#3dd10e)", color:"#000"}
-                : {color:"#aaaaaa"}}
+              key={val}
+              type="button"
+              onClick={() => setType(val)}
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all"
+              style={type === val
+                ? {background: "linear-gradient(135deg, #53FC18, #3dd10e)", color: "#0f0f0f", boxShadow: "0 2px 12px rgba(83,252,24,0.3)"}
+                : {color: "#aaaaaa"}}
             >
-              {t === "video" ? <Video size={16} /> : <Scissors size={16} />}
-              {t === "video" ? "Long-form VOD" : "Short Clip"}
+              <Icon size={15} /> {label}
             </button>
           ))}
         </div>
 
-        {/* Upload zone */}
-        {!uploadUrl ? (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Drop zone */}
           <div
-            className="rounded-2xl p-12 text-center mb-6"
-            style={{background:"rgba(83,252,24,0.03)", border:"2px dashed rgba(83,252,24,0.25)"}}
+            onClick={() => fileRef.current?.click()}
+            className="rounded-2xl p-10 text-center cursor-pointer transition-all"
+            style={{
+              background: file ? "rgba(83,252,24,0.05)" : "rgba(83,252,24,0.02)",
+              border: file ? "2px solid rgba(83,252,24,0.4)" : "2px dashed rgba(83,252,24,0.2)",
+            }}
           >
-            <div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
-              style={{background:"rgba(83,252,24,0.1)"}}
-            >
-              <Upload size={28} style={{color:"#53FC18"}} />
-            </div>
-            <p className="text-yt-text font-bold text-lg mb-1">
-              {type === "clip" ? "Upload your short clip" : "Upload your VOD"}
-            </p>
-            <p className="text-sm text-yt-sub mb-6">
-              {type === "clip" ? "Vertical (9:16) or horizontal · Max 10GB" : "MP4, MOV · Max 50GB"}
-            </p>
-            <button
-              onClick={getUploadUrl}
-              disabled={uploading}
-              className="px-8 py-3 font-bold text-black rounded-full disabled:opacity-50 transition-all"
-              style={{background:"linear-gradient(135deg,#53FC18,#3dd10e)", boxShadow:"0 4px 20px rgba(83,252,24,0.3)"}}
-            >
-              {uploading ? "Preparing..." : "Choose File"}
-            </button>
-          </div>
-        ) : !uploaded ? (
-          <div className="rounded-2xl p-6 mb-6 text-center" style={{background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.08)"}}>
-            <p className="text-yt-text font-bold mb-4">Select your file to upload</p>
             <input
-              type="file" accept="video/*" onChange={handleFileChange} disabled={uploading}
-              className="block w-full text-sm text-yt-sub file:mr-4 file:py-2 file:px-5 file:rounded-full file:border-0 file:text-sm file:font-bold file:text-black cursor-pointer"
-              style={{"--file-bg":"#53FC18"} as any}
+              ref={fileRef}
+              type="file"
+              accept="video/*"
+              className="hidden"
+              onChange={e => setFile(e.target.files?.[0] ?? null)}
             />
-            {uploading && (
-              <div className="mt-4">
-                <div className="h-1 rounded-full overflow-hidden" style={{background:"rgba(255,255,255,0.1)"}}>
-                  <div className="h-full rounded-full animate-pulse" style={{background:"#53FC18", width:"60%"}} />
-                </div>
-                <p className="text-xs mt-2" style={{color:"#53FC18"}}>Uploading...</p>
-              </div>
+            <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
+              style={{background: "rgba(83,252,24,0.1)"}}>
+              <Upload size={24} style={{color: "#53FC18"}} />
+            </div>
+            {file ? (
+              <>
+                <p className="font-bold text-yt-text mb-1">{file.name}</p>
+                <p className="text-xs text-yt-sub">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
+              </>
+            ) : (
+              <>
+                <p className="font-bold text-yt-text mb-1">Drop your {type === "short" ? "short clip" : "video"} here</p>
+                <p className="text-xs text-yt-sub mb-3">MP4, MOV · Max 50GB</p>
+                <span className="inline-block px-5 py-2 rounded-full text-sm font-bold text-black"
+                  style={{background: "linear-gradient(135deg, #53FC18, #3dd10e)"}}>
+                  Choose File
+                </span>
+              </>
             )}
           </div>
-        ) : (
-          <div className="rounded-2xl p-4 mb-6 flex items-center gap-3" style={{background:"rgba(83,252,24,0.08)", border:"1px solid rgba(83,252,24,0.3)"}}>
-            <CheckCircle size={20} style={{color:"#53FC18"}} />
-            <p className="font-bold" style={{color:"#53FC18"}}>Video uploaded! Fill in the details below.</p>
+
+          {/* Title */}
+          <div>
+            <label className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Title *</label>
+            <input
+              required
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              placeholder={type === "short" ? "Insane jackpot on Book of Dead 🎰" : "Full $50k Slots Session — Book of Dead Megaways"}
+              className="w-full px-4 py-3 text-sm"
+              style={inputStyle}
+              onFocus={focusBorder}
+              onBlur={blurBorder}
+            />
+            <p className="text-xs text-yt-faint mt-1 text-right">{title.length}/100</p>
           </div>
-        )}
 
-        {/* Form */}
-        {uploadUrl && (
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-yt-sub mb-2 uppercase tracking-wider">Title *</label>
-              <input type="text" value={form.title} onChange={(e) => setForm({...form, title: e.target.value})}
-                placeholder="e.g. INSANE $50k slot session — Book of Dead"
-                className={inputClass} style={inputStyle} onFocus={inputFocus} onBlur={inputBlur} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-yt-sub mb-2 uppercase tracking-wider">Description</label>
-              <textarea value={form.description} onChange={(e) => setForm({...form, description: e.target.value})}
-                rows={4} placeholder="Describe the session, casino, bonuses used..."
-                className="w-full bg-transparent text-sm text-yt-text placeholder:text-yt-faint outline-none py-2.5 px-4 rounded-xl transition-colors resize-none"
-                style={inputStyle}
-                onFocus={(e) => e.target.style.borderColor = "#53FC18"}
-                onBlur={(e) => e.target.style.borderColor = "rgba(255,255,255,0.1)"} />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-yt-sub mb-2 uppercase tracking-wider">Category</label>
-              <select value={form.category} onChange={(e) => setForm({...form, category: e.target.value})}
-                className="w-full bg-yt-bg text-sm text-yt-text outline-none py-2.5 px-4 rounded-xl transition-colors"
-                style={inputStyle} onFocus={inputFocus} onBlur={inputBlur}>
-                <option value="">Select category</option>
-                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-yt-sub mb-2 uppercase tracking-wider">Tags</label>
-              <input type="text" value={form.tags} onChange={(e) => setForm({...form, tags: e.target.value})}
-                placeholder="slots, bigwin, pragmatic (comma separated)"
-                className={inputClass} style={inputStyle} onFocus={inputFocus} onBlur={inputBlur} />
-            </div>
+          {/* Description */}
+          <div>
+            <label className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Description</label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              placeholder="Tell viewers what this is about..."
+              className="w-full px-4 py-3 text-sm resize-none"
+              style={{...inputStyle, borderRadius:"12px"}}
+              onFocus={focusBorder as any}
+              onBlur={blurBorder as any}
+            />
+          </div>
 
-            <div className="rounded-2xl p-5 space-y-4" style={{background:"rgba(234,179,8,0.04)", border:"1px solid rgba(234,179,8,0.2)"}}>
-              <h3 className="text-xs font-black uppercase tracking-widest text-yellow-400">Monetisation Links</h3>
-              <div>
-                <label className="block text-xs text-yt-sub mb-2">Casino Affiliate Link <span className="text-yellow-400">(earns revenue)</span></label>
-                <input type="url" value={form.affiliate_url} onChange={(e) => setForm({...form, affiliate_url: e.target.value})}
-                  placeholder="https://casino.com/?ref=yourcode"
-                  className={inputClass} style={inputStyle}
-                  onFocus={(e) => e.target.style.borderColor = "#eab308"}
-                  onBlur={inputBlur} />
-              </div>
-              <div>
-                <label className="block text-xs text-yt-sub mb-2">Your Kick Channel URL</label>
-                <input type="url" value={form.kick_url} onChange={(e) => setForm({...form, kick_url: e.target.value})}
-                  placeholder="https://kick.com/yourchannel"
-                  className={inputClass} style={inputStyle} onFocus={inputFocus} onBlur={inputBlur} />
-              </div>
-            </div>
-
-            {error && (
-              <div className="rounded-xl p-3 text-sm" style={{background:"rgba(239,68,68,0.1)", border:"1px solid rgba(239,68,68,0.3)", color:"#f87171"}}>
-                {error}
-              </div>
-            )}
-
-            <button
-              onClick={handleSubmit}
-              disabled={submitting || !uploaded || !form.title}
-              className="w-full py-3.5 font-black text-black rounded-xl disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all"
-              style={{background:"linear-gradient(135deg,#53FC18,#3dd10e)", boxShadow: submitting || !uploaded || !form.title ? "none" : "0 4px 20px rgba(83,252,24,0.3)"}}
+          {/* Category */}
+          <div>
+            <label className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Category</label>
+            <select
+              value={category}
+              onChange={e => setCategory(e.target.value)}
+              className="w-full px-4 py-3 text-sm"
+              style={{...inputStyle, cursor:"pointer"}}
+              onFocus={focusBorder as any}
+              onBlur={blurBorder as any}
             >
-              <Upload size={18} />
-              {submitting ? "Publishing..." : "Publish"}
-            </button>
+              {CATEGORIES.map(c => <option key={c} value={c} style={{background:"#212121"}}>{c}</option>)}
+            </select>
           </div>
-        )}
+
+          {/* Hashtags */}
+          <div>
+            <label className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">
+              <span className="flex items-center gap-1.5"><Hash size={11} /> Hashtags <span className="text-yt-faint normal-case font-normal">(up to 15)</span></span>
+            </label>
+            <div className="rounded-2xl px-3 py-2.5 min-h-[48px] flex flex-wrap gap-2 items-center"
+              style={{background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.1)"}}>
+              {tags.map(t => (
+                <span key={t} className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold"
+                  style={{background:"rgba(83,252,24,0.12)", color:"#53FC18", border:"1px solid rgba(83,252,24,0.25)"}}>
+                  #{t}
+                  <button type="button" onClick={() => removeTag(t)} className="ml-0.5 opacity-70 hover:opacity-100">
+                    <X size={10} />
+                  </button>
+                </span>
+              ))}
+              {tags.length < 15 && (
+                <input
+                  value={tagInput}
+                  onChange={e => setTagInput(e.target.value.replace(/^#/, ""))}
+                  onKeyDown={onTagKey}
+                  onBlur={() => tagInput.trim() && addTag(tagInput)}
+                  placeholder={tags.length === 0 ? "Type a tag and press Enter..." : "+tag"}
+                  className="flex-1 min-w-[120px] bg-transparent text-sm text-yt-text outline-none placeholder:text-yt-faint"
+                />
+              )}
+            </div>
+            {/* Suggested tags */}
+            <div className="flex flex-wrap gap-2 mt-2">
+              {SUGGESTED_TAGS.filter(t => !tags.includes(t)).slice(0, 8).map(t => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => addTag(t)}
+                  className="px-2.5 py-1 rounded-full text-xs transition-all hover:opacity-80"
+                  style={{background:"rgba(255,255,255,0.05)", color:"#717171", border:"1px solid rgba(255,255,255,0.08)"}}
+                >
+                  +#{t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Affiliate URL */}
+          <div>
+            <label className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">
+              <span className="flex items-center gap-1.5"><DollarSign size={11} /> Affiliate / Casino Link <span className="text-yt-faint normal-case font-normal">(optional)</span></span>
+            </label>
+            <input
+              type="url"
+              value={affiliateUrl}
+              onChange={e => setAffiliateUrl(e.target.value)}
+              placeholder="https://stake.com/?c=yourcode"
+              className="w-full px-4 py-3 text-sm"
+              style={inputStyle}
+              onFocus={focusBorder}
+              onBlur={blurBorder}
+            />
+          </div>
+
+          {/* Monetisation note */}
+          <div className="rounded-2xl p-4 text-sm" style={{background:"rgba(234,179,8,0.04)", border:"1px solid rgba(234,179,8,0.15)"}}>
+            <span className="font-bold text-yellow-400">💰 Monetisation</span>
+            <span className="text-yt-sub ml-2">Ad revenue and sponsorship deals unlock once your channel reaches 1,000 subscribers.</span>
+          </div>
+
+          {/* Upload progress */}
+          {uploading && (
+            <div>
+              <div className="flex justify-between text-xs text-yt-sub mb-1.5">
+                <span>{progress < 100 ? "Uploading..." : "Processing..."}</span>
+                <span>{progress}%</span>
+              </div>
+              <div className="h-1.5 rounded-full overflow-hidden" style={{background:"rgba(255,255,255,0.08)"}}>
+                <div className="h-full rounded-full transition-all duration-300"
+                  style={{width:`${progress}%`, background:"linear-gradient(90deg,#53FC18,#3dd10e)"}} />
+              </div>
+            </div>
+          )}
+
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={!file || !title.trim() || uploading}
+            className="w-full py-3.5 rounded-2xl text-base font-black text-black transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{
+              background: "linear-gradient(135deg, #53FC18, #3dd10e)",
+              boxShadow: file && title.trim() ? "0 4px 24px rgba(83,252,24,0.35)" : "none",
+            }}
+          >
+            {uploading ? "Uploading..." : `Publish ${type === "short" ? "Short" : "Video"}`}
+          </button>
+        </form>
       </div>
     </div>
   );
