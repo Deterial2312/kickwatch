@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_subscription_price_id: str = ""
+    stripe_platform_monthly_price_id: str = ""
+    stripe_platform_annual_price_id: str = ""
     platform_affiliate_cut: float = 0.15  # 15% cut on affiliate clicks
     frontend_url: str = "http://localhost:3000"
     redis_url: str = "redis://localhost:6379"

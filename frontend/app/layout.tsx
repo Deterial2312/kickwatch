@@ -7,8 +7,14 @@ import Sidebar from "@/components/layout/Sidebar";
 import ReactQueryProvider from "@/components/layout/ReactQueryProvider";
 
 export const metadata: Metadata = {
-  title: "KickWatch",
-  description: "The home for gambling streamers.",
+  title: { default: "KickWatch", template: "%s | KickWatch" },
+  description: "The #1 platform for gambling streamers. Watch slots, sports betting, poker, crash games, and more — powered by Kick.",
+  keywords: ["gambling", "streams", "slots", "casino", "poker", "kick", "betting", "clips"],
+  openGraph: {
+    title: "KickWatch",
+    description: "The #1 platform for gambling streamers.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

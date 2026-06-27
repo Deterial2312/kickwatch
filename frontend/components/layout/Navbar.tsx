@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Search, Mic, Bell, Upload, X, ChevronLeft } from "lucide-react";
+import { Search, Mic, Bell, Upload, X, ChevronLeft, Crown } from "lucide-react";
 import { UserButton, SignInButton, useAuth } from "@clerk/nextjs";
 
 export default function Navbar() {
@@ -89,6 +89,15 @@ export default function Navbar() {
         <button onClick={() => setMobileSearch(true)} className="md:hidden w-10 h-10 rounded-full hover:bg-yt-hover flex items-center justify-center">
           <Search size={20} className="text-yt-sub" />
         </button>
+
+        {/* Go Premium */}
+        <Link
+          href="/premium"
+          className="hidden md:flex items-center gap-1.5 px-3 h-9 rounded-full text-xs font-black transition-all hover:scale-105"
+          style={{background:"linear-gradient(135deg,rgba(83,252,24,0.15),rgba(83,252,24,0.05))", color:"#53FC18", border:"1px solid rgba(83,252,24,0.3)"}}
+        >
+          <Crown size={13} /> Premium
+        </Link>
 
         {isSignedIn && (
           <Link href="/upload" className="hidden sm:flex items-center gap-1.5 px-3 h-9 rounded-full bg-yt-surface border border-yt-border hover:bg-yt-hover transition-colors text-sm font-medium">

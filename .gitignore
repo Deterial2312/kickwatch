@@ -12,3 +12,5 @@ backend/**/__pycache__/
 # General
 *.pyc
 .DS_Store
+clips/*.mp4
+*.mp4

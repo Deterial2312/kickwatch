@@ -1,99 +1,165 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { search } from "@/lib/api";
+import { search, getVideos } from "@/lib/api";
 import VideoCard from "@/components/ui/VideoCard";
 import Link from "next/link";
 import Image from "next/image";
-import { CheckCircle, SearchIcon, Users } from "lucide-react";
+import { CheckCircle, Search as SearchIcon, Users, Flame, Star, Zap } from "lucide-react";
 import { Suspense } from "react";
+
+const CATEGORIES = [
+  "Slots","Sports Betting","Poker","Crash Games","Blackjack",
+  "Roulette","Live Casino","Baccarat","Big Wins","High Rollers",
+];
 
 function Results() {
   const params = useSearchParams();
   const q = params.get("q") ?? "";
   const category = params.get("category") ?? "";
+  const sort = params.get("sort") ?? "";
 
-  const { data, isLoading } = useQuery({
+  // If no query but we have category or sort, show browse results
+  const isBrowsing = !q && (!!category || !!sort);
+
+  const searchQuery = useQuery({
     queryKey: ["search", q, category],
     queryFn: () => search(q, category),
-    enabled: !!(q || category),
+    enabled: !!q,
   });
 
-  if (!q && !category) return (
-    <div className="flex flex-col items-center justify-center py-32 text-yt-sub gap-4">
-      <SearchIcon size={56} className="opacity-20" />
-      <p className="text-lg font-semibold text-yt-text">Search KickWatch</p>
-      <p className="text-sm">Find videos, creators, and games</p>
-    </div>
-  );
+  const browseQuery = useQuery({
+    queryKey: ["videos", category, sort],
+    queryFn: () => getVideos({ category, sort: sort || "trending" }),
+    enabled: isBrowsing,
+  });
 
-  if (isLoading) return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mt-4">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <div key={i} className="animate-pulse space-y-2">
-          <div className="aspect-video rounded-xl bg-yt-surface" />
-          <div className="flex gap-2">
-            <div className="w-9 h-9 rounded-full bg-yt-surface shrink-0" />
-            <div className="flex-1 space-y-2">
-              <div className="h-3 bg-yt-surface rounded w-full" />
-              <div className="h-3 bg-yt-surface rounded w-2/3" />
-            </div>
+  // Empty state — no params at all
+  if (!q && !category && !sort) {
+    return (
+      <div>
+        {/* Popular categories */}
+        <div className="mb-8">
+          <h2 className="text-base font-bold text-yt-text mb-4 flex items-center gap-2">
+            <Flame size={16} style={{color:"#53FC18"}} /> Browse by Category
+          </h2>
+          <div className="flex flex-wrap gap-3">
+            {CATEGORIES.map(cat => (
+              <Link
+                key={cat}
+                href={`/search?category=${encodeURIComponent(cat)}`}
+                className="px-4 py-2 rounded-full text-sm font-semibold transition-all hover:scale-105"
+                style={{background:"rgba(83,252,24,0.08)", color:"#53FC18", border:"1px solid rgba(83,252,24,0.2)"}}
+              >
+                {cat}
+              </Link>
+            ))}
           </div>
         </div>
-      ))}
-    </div>
-  );
+
+        <div className="flex flex-col items-center justify-center py-20 text-yt-sub gap-4">
+          <SearchIcon size={48} className="opacity-20" />
+          <p className="text-base font-semibold text-yt-text">Search KickWatch</p>
+          <p className="text-sm">Find videos, creators, and games</p>
+        </div>
+      </div>
+    );
+  }
+
+  const isLoading = q ? searchQuery.isLoading : browseQuery.isLoading;
+  const data = q ? searchQuery.data : browseQuery.data;
+  const videos = q ? (data?.videos ?? []) : (data?.videos ?? []);
+  const creators = q ? (data?.creators ?? []) : [];
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8 mt-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="animate-pulse space-y-3">
+            <div className="aspect-video rounded-xl bg-yt-surface" />
+            <div className="flex gap-3">
+              <div className="w-9 h-9 rounded-full bg-yt-surface shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 bg-yt-surface rounded w-full" />
+                <div className="h-3 bg-yt-surface rounded w-2/3" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
-      {data?.creators?.length > 0 && (
+      {/* Page title */}
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-black text-yt-text flex items-center gap-2">
+          {sort === "trending" && <><Flame size={18} style={{color:"#53FC18"}} /> Trending</>}
+          {sort === "top" && <><Star size={18} style={{color:"#53FC18"}} /> Top Videos</>}
+          {sort === "new" && <><Zap size={18} style={{color:"#53FC18"}} /> Latest Uploads</>}
+          {category && !sort && <>{category}</>}
+          {q && <>Results for &quot;{q}&quot;</>}
+        </h1>
+        {videos.length > 0 && (
+          <span className="text-sm text-yt-sub">{videos.length} videos</span>
+        )}
+      </div>
+
+      {/* Creators */}
+      {creators.length > 0 && (
         <div>
-          <h2 className="text-base font-bold mb-4 flex items-center gap-2">
-            <Users size={16} className="text-yt-green" /> Channels
+          <h2 className="text-sm font-bold uppercase tracking-wider text-yt-sub mb-3 flex items-center gap-2">
+            <Users size={14} /> Channels
           </h2>
-          <div className="flex flex-col gap-3">
-            {data.creators.map((c: any) => (
+          <div className="flex flex-col gap-2">
+            {creators.map((c: any) => (
               <Link key={c.id} href={`/creator/${c.username}`}
-                className="flex items-center gap-4 p-4 rounded-xl bg-yt-surface border border-yt-border hover:border-yt-green/40 transition-colors">
+                className="flex items-center gap-4 p-4 rounded-xl transition-all hover:border-yt-green/30"
+                style={{background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)"}}>
                 {c.avatar ? (
-                  <Image src={c.avatar} alt="" width={64} height={64} className="rounded-full object-cover w-16 h-16" />
+                  <Image src={c.avatar} alt="" width={56} height={56} className="rounded-full object-cover w-14 h-14" />
                 ) : (
-                  <div className="w-16 h-16 rounded-full bg-yt-green flex items-center justify-center text-black font-black text-2xl">{c.display_name?.[0]}</div>
+                  <div className="w-14 h-14 rounded-full flex items-center justify-center font-black text-xl text-black" style={{background:"linear-gradient(135deg,#53FC18,#2d8a0e)"}}>
+                    {c.display_name?.[0]}
+                  </div>
                 )}
-                <div>
+                <div className="flex-1">
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <p className="font-bold text-yt-text">{c.display_name}</p>
-                    {c.is_verified && <CheckCircle size={14} className="text-yt-green" />}
+                    {c.is_verified && <CheckCircle size={13} className="text-yt-green" />}
                   </div>
-                  <p className="text-sm text-yt-sub">@{c.username}</p>
-                  <p className="text-xs text-yt-sub mt-0.5">{(c.subscriber_count || 0).toLocaleString()} subscribers</p>
+                  <p className="text-sm text-yt-sub">@{c.username} · {(c.subscriber_count || 0).toLocaleString()} subscribers</p>
                 </div>
-                <button className="ml-auto px-4 py-1.5 bg-yt-text text-yt-bg text-sm font-bold rounded-full hover:bg-yt-text/80 transition-colors shrink-0">
+                <span className="px-4 py-2 rounded-full text-sm font-bold text-black shrink-0 transition-all hover:opacity-90" style={{background:"#f1f1f1"}}>
                   Subscribe
-                </button>
+                </span>
               </Link>
             ))}
           </div>
         </div>
       )}
 
-      {data?.videos?.length > 0 && (
+      {/* Videos */}
+      {videos.length > 0 && (
         <div>
-          <h2 className="text-base font-bold mb-4">
-            Videos {q && <span className="text-yt-sub font-normal text-sm">for &quot;{q}&quot;</span>}
-            {category && <span className="text-yt-green text-sm font-normal ml-1">· {category}</span>}
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {data.videos.map((v: any) => <VideoCard key={v.id} {...v} />)}
+          {creators.length > 0 && (
+            <h2 className="text-sm font-bold uppercase tracking-wider text-yt-sub mb-3">Videos</h2>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
+            {videos.map((v: any) => <VideoCard key={v.id} {...v} />)}
           </div>
         </div>
       )}
 
-      {!data?.creators?.length && !data?.videos?.length && (
-        <div className="text-center py-20 text-yt-sub">
-          <div className="text-5xl mb-3">🔍</div>
-          <p className="text-lg font-semibold text-yt-text mb-1">No results found</p>
-          {q && <p className="text-sm">for &quot;{q}&quot;</p>}
+      {creators.length === 0 && videos.length === 0 && (
+        <div className="text-center py-24">
+          <div className="text-5xl mb-4">🔍</div>
+          <p className="text-lg font-bold text-yt-text mb-1">No results found</p>
+          {q && <p className="text-sm text-yt-sub">for &quot;{q}&quot;</p>}
+          <Link href="/" className="inline-block mt-6 px-6 py-2.5 rounded-full font-bold text-black text-sm" style={{background:"linear-gradient(135deg,#53FC18,#3dd10e)"}}>
+            Back to Home
+          </Link>
         </div>
       )}
     </div>
@@ -102,8 +168,17 @@ function Results() {
 
 export default function SearchPage() {
   return (
-    <div className="px-4 md:px-6 py-4 max-w-[1400px] mx-auto">
-      <Suspense fallback={<div className="text-yt-sub py-8 text-center">Loading...</div>}>
+    <div className="px-4 md:px-6 py-6 max-w-[1600px] mx-auto">
+      <Suspense fallback={
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
+          {Array.from({length:8}).map((_,i) => (
+            <div key={i} className="animate-pulse space-y-3">
+              <div className="aspect-video rounded-xl bg-yt-surface" />
+              <div className="h-3.5 bg-yt-surface rounded w-3/4" />
+            </div>
+          ))}
+        </div>
+      }>
         <Results />
       </Suspense>
     </div>

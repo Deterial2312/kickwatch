@@ -33,6 +33,10 @@ class BoostRequest(BaseModel):
     budget: float  # USD
 
 
+class PlatformSubscribeRequest(BaseModel):
+    price_id: str
+
+
 @router.post("/subscribe")
 async def create_subscription(
     payload: SubscribeRequest,
@@ -68,6 +72,43 @@ async def create_subscription(
             "creator_id": payload.creator_id,
             "type": "premium_subscription",
         },
+    )
+    return {"checkout_url": session.url}
+
+
+@router.post("/platform-subscribe")
+async def platform_subscribe(
+    payload: PlatformSubscribeRequest,
+    db: AsyncSession = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """Create Stripe Checkout for KickWatch platform premium."""
+    user_result = await db.execute(select(User).where(User.id == user["sub"]))
+    db_user = user_result.scalar_one_or_none()
+    if not db_user:
+        raise HTTPException(404, "User not found")
+
+    if not db_user.stripe_customer_id:
+        email = user.get("email") or db_user.contact_email or ""
+        customer = stripe.Customer.create(
+            email=email,
+            name=db_user.display_name or db_user.username,
+            metadata={"clerk_id": user["sub"]},
+        )
+        db_user.stripe_customer_id = customer.id
+        await db.commit()
+
+    allowed_prices = {settings.stripe_platform_monthly_price_id, settings.stripe_platform_annual_price_id}
+    if payload.price_id not in allowed_prices:
+        raise HTTPException(400, "Invalid price ID")
+
+    session = stripe.checkout.Session.create(
+        customer=db_user.stripe_customer_id,
+        mode="subscription",
+        line_items=[{"price": payload.price_id, "quantity": 1}],
+        success_url=f"{settings.frontend_url}/?premium=1",
+        cancel_url=f"{settings.frontend_url}/premium",
+        metadata={"subscriber_id": user["sub"], "type": "platform_premium"},
     )
     return {"checkout_url": session.url}
 

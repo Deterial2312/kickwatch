@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>JARVIS — KickWatch</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --green: #53FC18;
+    --green-dim: #2a8c0a;
+    --green-glow: rgba(83, 252, 24, 0.15);
+    --blue: #00d4ff;
+    --blue-dim: #0066aa;
+    --bg: #000000;
+    --panel: rgba(5, 15, 5, 0.82);
+    --border: rgba(83, 252, 24, 0.2);
+    --border-bright: rgba(83, 252, 24, 0.55);
+    --text: #d4ffd4;
+    --text-dim: #5a8a5a;
+    --red: #ff3333;
+    --amber: #ffaa00;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    font-family: 'Courier New', monospace;
+    color: var(--text);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ─── CANVAS BACKGROUND ─── */
+  #bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ─── SCANLINE OVERLAY ─── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+  }
+
+  /* ─── WINDOW CHROME ─── */
+  #titlebar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 40px;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    background: rgba(0,8,0,0.9);
+    border-bottom: 1px solid var(--border);
+    -webkit-app-region: drag;
+  }
+  #titlebar .logo {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--green);
+    text-shadow: 0 0 12px var(--green);
+  }
+  #titlebar .center {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+  }
+  #titlebar .status-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s ease-in-out infinite;
+    margin-right: 6px;
+  }
+  #clock {
+    color: var(--green);
+    font-size: 12px;
+    letter-spacing: 2px;
+    min-width: 90px;
+    text-align: right;
+  }
+  #titlebar .win-btns {
+    display: flex;
+    gap: 8px;
+    -webkit-app-region: no-drag;
+  }
+  #titlebar .win-btn {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--border-bright);
+    background: transparent;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    transition: all 0.2s;
+  }
+  #titlebar .win-btn:hover { background: var(--green-glow); color: var(--green); }
+  #titlebar .win-btn.close:hover { background: rgba(255,50,50,0.2); color: #ff5555; border-color: #ff5555; }
+
+  /* ─── MAIN LAYOUT ─── */
+  #layout {
+    position: fixed;
+    inset: 40px 0 28px 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 250px 1fr 270px;
+    grid-template-rows: 1fr;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  /* ─── PANEL BASE ─── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    backdrop-filter: blur(12px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+    pointer-events: none;
+    box-shadow: inset 0 0 30px rgba(83,252,24,0.03);
+  }
+  .panel-header {
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--green);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    background: rgba(0,20,0,0.5);
+  }
+  .panel-header .badge {
+    background: var(--green);
+    color: #000;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+  }
+  .panel-header .badge.amber { background: var(--amber); }
+  .panel-header .badge.blue { background: var(--blue); }
+  .panel-header .badge.red { background: var(--red); }
+
+  /* ─── LEFT PANEL ─── */
+  #left-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* ─── SPHERE PANEL (3D scene) ─── */
+  #sphere-panel { flex: 0 0 190px; }
+  #sphere-canvas { width: 100%; height: 100%; display: block; }
+
+  /* ─── OPS PANEL ─── */
+  #ops-panel { flex: 1; min-height: 0; }
+  #ops-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+    scrollbar-width: none;
+  }
+  #ops-list::-webkit-scrollbar { display: none; }
+
+  .op-item {
+    padding: 5px 7px;
+    margin-bottom: 3px;
+    border-radius: 3px;
+    border-left: 2px solid transparent;
+    font-size: 9px;
+    line-height: 1.5;
+    animation: slideIn 0.3s ease;
+  }
+  .op-item.done { border-color: var(--green); background: rgba(83,252,24,0.04); }
+  .op-item.running { border-color: var(--amber); background: rgba(255,170,0,0.06); }
+  .op-item.pending { border-color: var(--text-dim); background: rgba(255,255,255,0.02); color: var(--text-dim); }
+  .op-item.error { border-color: var(--red); background: rgba(255,51,51,0.06); }
+  .op-icon { margin-right: 5px; font-size: 10px; }
+  .op-label { color: var(--text); }
+  .op-meta { color: var(--text-dim); font-size: 8px; margin-top: 1px; }
+
+  /* ─── METRICS ─── */
+  #metrics-panel { flex: 0 0 auto; }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    padding: 6px;
+  }
+  .metric-cell {
+    padding: 7px;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: rgba(0,20,0,0.3);
+  }
+  .metric-cell .val {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green);
+    line-height: 1;
+  }
+  .metric-cell .lbl {
+    font-size: 7px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  /* ─── CENTER: KICKWATCH IFRAME ─── */
+  #center-panel { position: relative; }
+  #kw-header { display: flex; align-items: center; gap: 8px; }
+  #kw-url-bar {
+    flex: 1;
+    background: rgba(0,20,0,0.7);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 3px 10px;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .url-dot { color: var(--green); font-size: 8px; }
+  #kw-url-text { color: var(--blue); font-size: 10px; }
+  #kw-nav-btns { display: flex; gap: 4px; flex-shrink: 0; }
+  .kw-nav-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 9px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+    font-family: 'Courier New', monospace;
+  }
+  .kw-nav-btn:hover, .kw-nav-btn.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: var(--green-glow);
+  }
+  #iframe-wrapper {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    margin-top: 6px;
+    min-height: 0;
+  }
+  #iframe-wrapper::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, var(--green-dim), transparent 40%, var(--blue-dim) 100%);
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.25;
+  }
+  #kw-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+    background: #111;
+  }
+  .corner {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-color: var(--green);
+    border-style: solid;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0.7;
+  }
+  .corner.tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+  .corner.tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+  .corner.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+  .corner.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+  #iframe-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,8,0,0.97);
+    z-index: 5;
+    gap: 12px;
+    transition: opacity 0.5s;
+  }
+  #iframe-loading.hidden { opacity: 0; pointer-events: none; }
+  .loader-ring {
+    width: 48px; height: 48px;
+    border: 2px solid var(--border);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  .loader-text {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--green);
+    animation: blink 1s ease-in-out infinite;
+  }
+
+  @keyframes scan {
+    from { top: 0; }
+    to { top: 100%; }
+  }
+  #scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0.3;
+    animation: scan 5s linear infinite;
+  }
+
+  /* ─── RIGHT PANEL ─── */
+  #right-panel { display: flex; flex-direction: column; gap: 6px; }
+  #terminal-panel { flex: 1; min-height: 0; }
+  #terminal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 8px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--green-dim) transparent;
+    font-size: 9px;
+    line-height: 1.65;
+    min-height: 0;
+  }
+  #terminal-body::-webkit-scrollbar { width: 3px; }
+  #terminal-body::-webkit-scrollbar-thumb { background: var(--green-dim); border-radius: 2px; }
+
+  .log-line {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 1px;
+    animation: slideIn 0.15s ease;
+  }
+  .log-ts { color: var(--text-dim); min-width: 52px; flex-shrink: 0; font-size: 8px; }
+  .log-type {
+    min-width: 38px;
+    flex-shrink: 0;
+    font-weight: 700;
+    text-align: right;
+    font-size: 8px;
+  }
+  .log-type.chg { color: var(--green); }
+  .log-type.add { color: var(--blue); }
+  .log-type.sys { color: var(--amber); }
+  .log-type.err { color: var(--red); }
+  .log-msg { color: var(--text); word-break: break-all; }
+
+  /* ─── VOICE PANEL ─── */
+  #voice-panel { flex: 0 0 auto; }
+  #voice-body {
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #mic-btn {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid var(--green);
+    background: var(--green-glow);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  #mic-btn:hover { box-shadow: 0 0 16px var(--green); }
+  #mic-btn.listening {
+    background: rgba(83,252,24,0.3);
+    box-shadow: 0 0 20px var(--green);
+    animation: pulse 0.8s ease-in-out infinite;
+  }
+  #voice-display {
+    flex: 1;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #waveform-canvas { width: 70px; height: 34px; flex-shrink: 0; }
+
+  /* ─── STATUS BAR ─── */
+  #statusbar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 28px;
+    z-index: 100;
+    background: rgba(0,8,0,0.95);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 20px;
+    font-size: 8px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+  }
+  .sb-item { display: flex; align-items: center; gap: 5px; }
+  .sb-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 5px var(--green);
+  }
+  .sb-dot.amber { background: var(--amber); box-shadow: 0 0 5px var(--amber); }
+  .sb-dot.red { background: var(--red); box-shadow: 0 0 5px var(--red); }
+  .sb-spacer { flex: 1; }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-4px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<!-- Title Bar -->
+<div id="titlebar">
+  <div class="logo">J·A·R·V·I·S</div>
+  <div class="center">
+    <span><span class="status-dot"></span>SYSTEM ONLINE</span>
+    <span id="clock">00:00:00</span>
+    <span id="date-display">---</span>
+  </div>
+  <div class="win-btns">
+    <div class="win-btn" onclick="window.electronAPI?.minimize()">─</div>
+    <div class="win-btn" onclick="window.electronAPI?.maximize()">□</div>
+    <div class="win-btn close" onclick="window.electronAPI?.close()">✕</div>
+  </div>
+</div>
+
+<!-- Main Layout -->
+<div id="layout">
+
+  <!-- LEFT -->
+  <div id="left-panel">
+
+    <div class="panel" id="sphere-panel">
+      <div class="panel-header">
+        <span>NEURAL CORE</span>
+        <span class="badge">3D</span>
+      </div>
+      <canvas id="sphere-canvas"></canvas>
+    </div>
+
+    <div class="panel" id="ops-panel" style="flex:1;min-height:0;">
+      <div class="panel-header">
+        <span>OPERATIONS</span>
+        <span class="badge amber" id="ops-count">0</span>
+      </div>
+      <div id="ops-list" style="flex:1;overflow-y:auto;"></div>
+    </div>
+
+    <div class="panel" id="metrics-panel">
+      <div class="panel-header">
+        <span>METRICS</span>
+        <span class="badge blue">LIVE</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-cell">
+          <div class="val" id="met-bugs">9</div>
+          <div class="lbl">Bugs Fixed</div>
+        </div>
+        <div class="metric-cell">
+          <div class="val" id="met-files">0</div>
+          <div class="lbl">Files Changed</div>
+        </div>
+        <div class="metric-cell">
+          <div class="val" id="met-roles">3</div>
+          <div class="lbl">Roles Applied</div>
+        </div>
+        <div class="metric-cell">
+          <div class="val" id="met-uptime">0s</div>
+          <div class="lbl">Uptime</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CENTER: KICKWATCH -->
+  <div class="panel" id="center-panel" style="display:flex;flex-direction:column;">
+    <div class="panel-header" id="kw-header">
+      <div id="kw-url-bar">
+        <span class="url-dot">●</span>
+        <span id="kw-url-text">kickwatch.vercel.app</span>
+      </div>
+      <div id="kw-nav-btns">
+        <button class="kw-nav-btn active" id="btn-prod" onclick="loadKW('https://kickwatch.vercel.app', this)">PROD</button>
+        <button class="kw-nav-btn" id="btn-dev" onclick="loadKW('http://localhost:3000', this)">DEV</button>
+        <button class="kw-nav-btn" onclick="reloadKW()">⟳</button>
+      </div>
+    </div>
+    <div id="iframe-wrapper" style="flex:1;display:flex;flex-direction:column;">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+      <div id="scan-line"></div>
+      <div id="iframe-loading">
+        <div class="loader-ring"></div>
+        <div class="loader-text" id="loader-text">LOADING KICKWATCH</div>
+      </div>
+      <iframe
+        id="kw-iframe"
+        src="https://kickwatch.vercel.app"
+        allow="camera; microphone; autoplay; clipboard-write"
+        style="flex:1;"
+      ></iframe>
+    </div>
+  </div>
+
+  <!-- RIGHT: TERMINAL + VOICE -->
+  <div id="right-panel">
+
+    <div class="panel" id="terminal-panel" style="flex:1;min-height:0;">
+      <div class="panel-header">
+        <span>LIVE CHANGES</span>
+        <span class="badge red" id="ws-badge">CONNECTING</span>
+      </div>
+      <div id="terminal-body"></div>
+    </div>
+
+    <div class="panel" id="voice-panel">
+      <div class="panel-header">
+        <span>VOICE I/O</span>
+        <span class="badge blue">SPACE</span>
+      </div>
+      <div id="voice-body">
+        <div id="mic-btn" onclick="toggleMic()">🎙</div>
+        <div id="voice-display">Press SPACE to speak to JARVIS</div>
+        <canvas id="waveform-canvas"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Status Bar -->
+<div id="statusbar">
+  <div class="sb-item"><div class="sb-dot"></div><span>KICKWATCH LIVE</span></div>
+  <div class="sb-item"><div class="sb-dot"></div><span>BACKEND RAILWAY</span></div>
+  <div class="sb-item"><div class="sb-dot amber"></div><span>STRIPE PENDING</span></div>
+  <div class="sb-item">
+    <div class="sb-dot amber" id="ws-dot"></div>
+    <span id="sb-ws">WS CONNECTING</span>
+  </div>
+  <div class="sb-spacer"></div>
+  <div class="sb-item"><span>ELIJAH // KICKWATCH DEV CENTRE</span></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ── CLOCK ── */
+const clockEl = document.getElementById('clock');
+const dateEl = document.getElementById('date-display');
+const startTime = Date.now();
+function tick() {
+  const now = new Date();
+  clockEl.textContent = now.toLocaleTimeString('en-AU', { hour12: false });
+  dateEl.textContent = now.toLocaleDateString('en-AU', { weekday:'short', day:'2-digit', month:'short' }).toUpperCase();
+  document.getElementById('met-uptime').textContent = fmtUptime(Date.now() - startTime);
+}
+tick(); setInterval(tick, 1000);
+function fmtUptime(ms) {
+  const s = Math.floor(ms/1000);
+  if (s < 60) return s+'s';
+  const m = Math.floor(s/60);
+  if (m < 60) return m+'m';
+  return Math.floor(m/60)+'h'+(m%60)+'m';
+}
+
+/* ── BG PARTICLES (Three.js full screen) ── */
+(function(){
+  const canvas = document.getElementById('bg-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 1000);
+  camera.position.z = 5;
+  function resize() {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  }
+  resize(); window.addEventListener('resize', resize);
+
+  // Green particles
+  const N = 2500;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(N*3);
+  const spd = new Float32Array(N);
+  for (let i=0;i<N;i++) {
+    pos[i*3]   = (Math.random()-0.5)*28;
+    pos[i*3+1] = (Math.random()-0.5)*20;
+    pos[i*3+2] = (Math.random()-0.5)*14;
+    spd[i] = 0.003 + Math.random()*0.007;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color:0x53FC18, size:0.035, transparent:true, opacity:0.4 })));
+
+  // Blue particles (fewer)
+  const bGeo = new THREE.BufferGeometry();
+  const bPos = new Float32Array(600*3);
+  const bSpd = new Float32Array(600);
+  for (let i=0;i<600;i++) {
+    bPos[i*3]   = (Math.random()-0.5)*28;
+    bPos[i*3+1] = (Math.random()-0.5)*20;
+    bPos[i*3+2] = (Math.random()-0.5)*14;
+    bSpd[i] = 0.002 + Math.random()*0.005;
+  }
+  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+  scene.add(new THREE.Points(bGeo, new THREE.PointsMaterial({ color:0x00d4ff, size:0.03, transparent:true, opacity:0.25 })));
+
+  // Grid
+  const grid = new THREE.GridHelper(30, 40, 0x0d2a0d, 0x0d2a0d);
+  grid.rotation.x = 0.25; grid.position.y = -5;
+  scene.add(grid);
+
+  // Large ambient rings
+  function ring(r, col, rx, ry) {
+    const m = new THREE.Mesh(
+      new THREE.TorusGeometry(r, 0.006, 2, 80),
+      new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:0.12 })
+    );
+    m.rotation.x = rx; m.rotation.y = ry;
+    return m;
+  }
+  const rA = ring(7, 0x53FC18, Math.PI/4, 0);
+  const rB = ring(9, 0x00d4ff, -Math.PI/3, Math.PI/5);
+  scene.add(rA, rB);
+
+  let frame = 0;
+  function animate() {
+    requestAnimationFrame(animate); frame++;
+    const p = geo.attributes.position.array;
+    for (let i=0;i<N;i++) { p[i*3+1] += spd[i]; if (p[i*3+1]>10) p[i*3+1]=-10; }
+    geo.attributes.position.needsUpdate = true;
+    const b = bGeo.attributes.position.array;
+    for (let i=0;i<600;i++) { b[i*3+1] -= bSpd[i]; if (b[i*3+1]<-10) b[i*3+1]=10; }
+    bGeo.attributes.position.needsUpdate = true;
+    rA.rotation.z += 0.0004;
+    rB.rotation.z -= 0.0003;
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+/* ── SPHERE (left panel neural core) ── */
+(function(){
+  const canvas = document.getElementById('sphere-canvas');
+  const panel = document.getElementById('sphere-panel');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 50);
+  camera.position.z = 2.6;
+  function resize() {
+    const r = panel.getBoundingClientRect();
+    const h = Math.max(r.height - 30, 100);
+    renderer.setSize(r.width || 250, h);
+    camera.aspect = (r.width||250) / h;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  new ResizeObserver(resize).observe(panel);
+
+  const sphere = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.85, 3),
+    new THREE.MeshBasicMaterial({ color:0x53FC18, wireframe:true, transparent:true, opacity:0.22 })
+  );
+  scene.add(sphere);
+
+  const inner = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5, 16, 16),
+    new THREE.MeshBasicMaterial({ color:0x53FC18, transparent:true, opacity:0.06 })
+  );
+  scene.add(inner);
+
+  function mkRing(r, rx, ry) {
+    const m = new THREE.Mesh(
+      new THREE.TorusGeometry(r, 0.01, 2, 72),
+      new THREE.MeshBasicMaterial({ color:0x00d4ff, transparent:true, opacity:0.55 })
+    );
+    m.rotation.x = rx; m.rotation.y = ry; return m;
+  }
+  const rings = [mkRing(1.1,0,0), mkRing(1.1,Math.PI/2,0), mkRing(1.1,Math.PI/3,Math.PI/4)];
+  rings.forEach(r => scene.add(r));
+
+  // Orbital particles
+  const oGeo = new THREE.BufferGeometry();
+  const oPos = new Float32Array(400*3);
+  for (let i=0;i<400;i++) {
+    const th = Math.random()*Math.PI*2;
+    const ph = Math.random()*Math.PI;
+    const r = 1.15 + Math.random()*0.35;
+    oPos[i*3]   = r*Math.sin(ph)*Math.cos(th);
+    oPos[i*3+1] = r*Math.cos(ph);
+    oPos[i*3+2] = r*Math.sin(ph)*Math.sin(th);
+  }
+  oGeo.setAttribute('position', new THREE.BufferAttribute(oPos, 3));
+  const oPts = new THREE.Points(oGeo, new THREE.PointsMaterial({ color:0x53FC18, size:0.025, transparent:true, opacity:0.75 }));
+  scene.add(oPts);
+
+  let mx=0, my=0, frame=0;
+  canvas.addEventListener('mousemove', e => {
+    const r = canvas.getBoundingClientRect();
+    mx = ((e.clientX-r.left)/r.width-0.5)*2;
+    my = ((e.clientY-r.top)/r.height-0.5)*2;
+  });
+
+  const sMat = sphere.material;
+  const iMat = inner.material;
+  function animate() {
+    requestAnimationFrame(animate); frame++;
+    sphere.rotation.y += 0.005 + mx*0.015;
+    sphere.rotation.x += 0.001 - my*0.01;
+    rings[0].rotation.z += 0.009;
+    rings[1].rotation.y += 0.007;
+    rings[2].rotation.x += 0.006;
+    oPts.rotation.y -= 0.003;
+    sMat.opacity = 0.18 + 0.09*Math.sin(frame*0.04);
+    iMat.opacity = 0.04 + 0.05*Math.sin(frame*0.05);
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+/* ── IFRAME ── */
+const kwIframe = document.getElementById('kw-iframe');
+const kwLoading = document.getElementById('iframe-loading');
+const loaderText = document.getElementById('loader-text');
+const kwUrlText = document.getElementById('kw-url-text');
+
+kwIframe.addEventListener('load', () => {
+  kwLoading.classList.add('hidden');
+  kwUrlText.textContent = kwIframe.src.replace(/^https?:\/\//, '');
+});
+
+function loadKW(url, btn) {
+  kwLoading.classList.remove('hidden');
+  loaderText.textContent = 'LOADING KICKWATCH';
+  kwIframe.src = url;
+  document.querySelectorAll('.kw-nav-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+}
+
+function reloadKW() {
+  kwLoading.classList.remove('hidden');
+  loaderText.textContent = 'RELOADING';
+  kwIframe.src = kwIframe.src;
+}
+
+/* ── WEBSOCKET LIVE TERMINAL ── */
+const terminal = document.getElementById('terminal-body');
+const wsBadge = document.getElementById('ws-badge');
+const wsDot = document.getElementById('ws-dot');
+const sbWs = document.getElementById('sb-ws');
+let fileCount = 0;
+let ws = null;
+
+function setWsOnline(on) {
+  if (on) {
+    wsBadge.textContent = 'LIVE'; wsBadge.style.background = 'var(--green)';
+    wsDot.style.cssText = 'background:var(--green);box-shadow:0 0 5px var(--green)';
+    sbWs.textContent = 'WS LIVE';
+  } else {
+    wsBadge.textContent = 'OFFLINE'; wsBadge.style.background = 'var(--red)';
+    wsDot.style.cssText = 'background:var(--red);box-shadow:0 0 5px var(--red)';
+    sbWs.textContent = 'WS OFFLINE';
+  }
+}
+
+function connectWS() {
+  try { ws = new WebSocket('ws://localhost:3001'); } catch(e) { setWsOnline(false); return; }
+  ws.onopen  = () => { setWsOnline(true); logLine('sys','SYS','File watcher connected — watching E:\\Kick'); };
+  ws.onclose = () => { setWsOnline(false); logLine('sys','SYS','Watcher disconnected. Retrying...'); setTimeout(connectWS,5000); };
+  ws.onerror = () => setWsOnline(false);
+  ws.onmessage = (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      if (d.type === 'heartbeat') return;
+      if (d.type === 'connected') { logLine('sys','SYS',d.message); return; }
+      fileCount++;
+      document.getElementById('met-files').textContent = fileCount;
+      const short = d.file.length > 38 ? '…'+d.file.slice(-35) : d.file;
+      logLine(d.type==='add'?'add':'chg', d.type==='add'?'ADD':'CHG', short);
+    } catch(_) {}
+  };
+}
+
+function logLine(type, label, msg, ts) {
+  const now = ts || new Date().toLocaleTimeString('en-AU',{hour12:false});
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-ts">${now}</span><span class="log-type ${type}">${label}</span><span class="log-msg">${esc(msg)}</span>`;
+  terminal.appendChild(div);
+  while (terminal.children.length > 600) terminal.removeChild(terminal.firstChild);
+  terminal.scrollTop = terminal.scrollHeight;
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// Boot sequence
+logLine('sys','BOOT','JARVIS v2 — KickWatch Command Centre');
+logLine('sys','BOOT','Three.js 3D engine initialised');
+logLine('sys','BOOT','KickWatch iframe mounted → kickwatch.vercel.app');
+setTimeout(()=>logLine('sys','BOOT','All systems nominal — monitoring live'),900);
+setTimeout(connectWS, 1300);
+
+/* ── OPERATIONS LIST ── */
+const ops = [
+  { icon:'✓', label:'ClerkProvider wired', meta:'layout.tsx', status:'done' },
+  { icon:'✓', label:'Navbar auth state', meta:'Navbar.tsx — UserButton', status:'done' },
+  { icon:'✓', label:'Creator tab switching', meta:'[username]/page.tsx', status:'done' },
+  { icon:'✓', label:'Comment avatar', meta:'video/[id]/page.tsx', status:'done' },
+  { icon:'✓', label:'Mux upload polling', meta:'upload.tsx + upload.py', status:'done' },
+  { icon:'✓', label:'CORS origins', meta:'main.py — Vercel hardcoded', status:'done' },
+  { icon:'✓', label:'Clerk webhook', meta:'clerk_webhook.py', status:'done' },
+  { icon:'◉', label:'Stripe checkout', meta:'POST /payments/subscribe', status:'running' },
+  { icon:'○', label:'Backstage applications', meta:'Lead roles Melbourne', status:'pending' },
+  { icon:'○', label:'Deploy to Railway', meta:'Backend push pending', status:'pending' },
+];
+const opsList = document.getElementById('ops-list');
+ops.forEach(op => {
+  const d = document.createElement('div');
+  d.className = `op-item ${op.status}`;
+  d.innerHTML = `<div><span class="op-icon">${op.icon}</span><span class="op-label">${esc(op.label)}</span></div><div class="op-meta">${esc(op.meta)}</div>`;
+  opsList.appendChild(d);
+});
+document.getElementById('ops-count').textContent = ops.filter(o=>o.status!=='done').length;
+
+/* ── VOICE ── */
+let isListening=false, recognition=null, audioCtx=null, analyser=null, micStream=null;
+const micBtn=document.getElementById('mic-btn');
+const vDisplay=document.getElementById('voice-display');
+const wvCv=document.getElementById('waveform-canvas');
+const wvCtx=wvCv.getContext('2d');
+wvCv.width=70; wvCv.height=34;
+
+function toggleMic() { isListening ? stopListen() : startListen(); }
+
+function startListen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { vDisplay.textContent='Speech API unavailable'; return; }
+  recognition = new SR();
+  recognition.lang='en-AU'; recognition.continuous=false; recognition.interimResults=true;
+  recognition.onresult = e => {
+    const t = Array.from(e.results).map(r=>r[0].transcript).join('');
+    vDisplay.textContent = t;
+    if (e.results[e.results.length-1].isFinal) handleCmd(t);
+  };
+  recognition.onerror = recognition.onend = stopListen;
+  recognition.start();
+  isListening=true; micBtn.classList.add('listening');
+  vDisplay.textContent='Listening...';
+  startWave(); logLine('sys','MIC','Microphone active');
+}
+
+function stopListen() {
+  recognition?.stop(); isListening=false; micBtn.classList.remove('listening');
+  if (vDisplay.textContent==='Listening...') vDisplay.textContent='Press SPACE to speak to JARVIS';
+  stopWave(); logLine('sys','MIC','Microphone stopped');
+}
+
+async function startWave() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({audio:true});
+    audioCtx = new AudioContext(); analyser = audioCtx.createAnalyser();
+    analyser.fftSize=64;
+    audioCtx.createMediaStreamSource(micStream).connect(analyser);
+    drawWave();
+  } catch(_) {}
+}
+
+function stopWave() {
+  micStream?.getTracks().forEach(t=>t.stop());
+  audioCtx?.close(); audioCtx=null; analyser=null;
+  wvCtx.clearRect(0,0,70,34);
+}
+
+function drawWave() {
+  if (!analyser) return;
+  const d = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(d);
+  wvCtx.clearRect(0,0,70,34);
+  const bw = 70/d.length;
+  d.forEach((v,i)=>{
+    const h=(v/255)*30;
+    wvCtx.fillStyle=`rgba(83,252,24,${0.4+(v/255)*0.6})`;
+    wvCtx.fillRect(i*bw,34-h,bw-1,h);
+  });
+  requestAnimationFrame(drawWave);
+}
+
+function speak(text) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang='en-GB'; u.rate=0.9; u.pitch=0.95;
+  const voices = speechSynthesis.getVoices();
+  const v = voices.find(v=>v.name.includes('Daniel')||v.name.includes('Google UK English Male'));
+  if (v) u.voice=v;
+  speechSynthesis.speak(u);
+}
+
+function handleCmd(text) {
+  const t = text.toLowerCase();
+  let r = "Command received. Monitoring all file changes live.";
+  if (t.includes('hello')||t.includes('hey')||t.includes('jarvis')) r = 'Online and ready. All KickWatch systems nominal.';
+  else if (t.includes('status')) r = '7 bugs resolved. Stripe in progress. Backstage applications queued.';
+  else if (t.includes('stripe')) r = 'Stripe subscription checkout endpoint is being wired now on the backend.';
+  else if (t.includes('kick')) r = 'KickWatch is live at kickwatch.vercel.app — Vercel frontend, Railway backend.';
+  else if (t.includes('backstage')) r = 'Applying to Lead roles — Feature Film and Series, Melbourne, age 18 to 25.';
+  else if (t.includes('localhost')||t.includes('dev')) { loadKW('http://localhost:3000', document.getElementById('btn-dev')); r = 'Loading local dev server.'; }
+  else if (t.includes('production')||t.includes('live')) { loadKW('https://kickwatch.vercel.app', document.getElementById('btn-prod')); r = 'Loading production deployment.'; }
+  else if (t.includes('reload')||t.includes('refresh')) { reloadKW(); r = 'Reloading KickWatch.'; }
+  vDisplay.textContent = '→ ' + r;
+  logLine('sys','CMD', esc(text));
+  speak(r);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code==='Space' && e.target===document.body) { e.preventDefault(); toggleMic(); }
+});
+
+setTimeout(()=>speak('JARVIS online. KickWatch command centre ready. Monitoring all file changes in real time.'), 2000);
+</script>
+</body>
+</html>
