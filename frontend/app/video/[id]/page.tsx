@@ -110,14 +110,17 @@ export default function VideoPage() {
   return (
     <div className="min-h-screen bg-yt-bg">
       {/* ── PLAYER — full bleed ── */}
-      <div className="w-full bg-black" style={{boxShadow: "0 0 80px rgba(83,252,24,0.07)"}}>
-        <div className="max-w-[1400px] mx-auto">
+      <div className="w-full bg-black" style={{boxShadow: "0 4px 60px rgba(83,252,24,0.12)"}}>
+        <div className="max-w-[1600px] mx-auto px-4 md:px-6 pt-4 pb-0">
           <div className="xl:pr-[420px]">
-            <div className="aspect-video w-full">
+            <div
+              className="aspect-video w-full overflow-hidden"
+              style={{borderRadius: "16px", boxShadow: "0 0 0 1px rgba(83,252,24,0.15), 0 8px 40px rgba(0,0,0,0.6)"}}
+            >
               <MuxPlayer
                 playbackId={video.mux_playback_id}
                 metadata={{ video_title: video.title }}
-                style={{ width: "100%", height: "100%" }}
+                style={{ width: "100%", height: "100%", display: "block" }}
                 accentColor="#53FC18"
               />
             </div>
@@ -126,7 +129,7 @@ export default function VideoPage() {
       </div>
 
       {/* ── BODY ── */}
-      <div className="max-w-[1400px] mx-auto px-4 md:px-6">
+      <div className="max-w-[1600px] mx-auto px-4 md:px-6">
         <div className="flex flex-col xl:flex-row gap-8 pt-6">
 
           {/* LEFT */}
