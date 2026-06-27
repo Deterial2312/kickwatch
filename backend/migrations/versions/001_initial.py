@@ -130,7 +130,7 @@ def upgrade():
         sa.Column("user_id", sa.String, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("created_at", sa.DateTime),
     )
-    op.create_unique_constraint("uq_video_likes", "video_likes", ["video_id", "user_id"])
+    op.create_unique_constraint("uq_video_like", "video_likes", ["video_id", "user_id"])
 
 
 def downgrade():

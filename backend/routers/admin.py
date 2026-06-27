@@ -46,12 +46,16 @@ async def approve(
         user.verification_status = VerificationStatus.approved
         await db.commit()
         # Update Clerk public metadata
-        async with httpx.AsyncClient() as client:
-            await client.patch(
-                f"https://api.clerk.com/v1/users/{user_id}/metadata",
-                headers={"Authorization": f"Bearer {settings.clerk_secret_key}"},
-                json={"public_metadata": {"verified": True}},
-            )
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.patch(
+                    f"https://api.clerk.com/v1/users/{user_id}/metadata",
+                    headers={"Authorization": f"Bearer {settings.clerk_secret_key}"},
+                    json={"public_metadata": {"verified": True}},
+                )
+                r.raise_for_status()
+        except Exception:
+            pass  # DB is source of truth; Clerk metadata sync is best-effort
     return {"status": "approved"}
 
 

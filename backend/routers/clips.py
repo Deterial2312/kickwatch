@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
+from sqlalchemy.orm import joinedload
 from core.database import get_db
 from core.auth import get_optional_user
 from models.models import Clip
@@ -9,12 +10,12 @@ router = APIRouter(prefix="/clips", tags=["clips"])
 
 @router.get("")
 async def list_clips(
-    category: str = Query(""),
-    page: int = Query(1),
+    category: str = Query("", max_length=64),
+    page: int = Query(1, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
     user: dict | None = Depends(get_optional_user),
 ):
-    q = select(Clip).join(Clip.creator)
+    q = select(Clip).options(joinedload(Clip.creator))
     if category:
         q = q.where(Clip.category == category)
     q = q.order_by(desc(Clip.created_at)).limit(50).offset((page - 1) * 50)

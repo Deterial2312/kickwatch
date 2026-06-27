@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, desc
+from sqlalchemy.orm import joinedload
 from core.database import get_db
 from models.models import Video, User
 from main import limiter
@@ -19,7 +20,7 @@ async def search(
     videos, creators = [], []
 
     if q or category:
-        vq = select(Video).join(Video.creator)
+        vq = select(Video).options(joinedload(Video.creator))
         if q:
             pattern = f"%{q}%"
             vq = vq.where(
