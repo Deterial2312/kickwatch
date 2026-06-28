@@ -70,7 +70,7 @@ export default function AdminPage() {
           {data?.map((req: any) => (
             <div key={req.id} className="flex items-center gap-4 p-4 rounded-xl transition-all" style={{background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)"}}>
               {req.avatar ? (
-                <Image src={req.avatar} alt="" width={44} height={44} className="rounded-full shrink-0 w-11 h-11 object-cover" />
+                <Image src={req.avatar} alt={`${req.display_name} avatar`} width={44} height={44} className="rounded-full shrink-0 w-11 h-11 object-cover" />
               ) : (
                 <div className="w-11 h-11 rounded-full flex items-center justify-center font-black text-black shrink-0" style={{background:"linear-gradient(135deg,#53FC18,#2d8a0e)"}}>
                   {req.display_name?.[0]}

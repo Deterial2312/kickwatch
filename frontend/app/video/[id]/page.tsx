@@ -10,7 +10,7 @@ import {
   ThumbsUp, Share2, ExternalLink, CheckCircle,
   MessageSquare, Send, Eye, Bell, Flag, ChevronDown, ChevronUp,
 } from "lucide-react";
-import { getVideo, likeVideo, getComments, postComment, trackAffiliate, getVideos } from "@/lib/api";
+import { getVideo, likeVideo, getComments, postComment, trackAffiliate, getVideos, subscribeToChannel } from "@/lib/api";
 import { formatDistanceToNow } from "date-fns";
 import toast from "react-hot-toast";
 
@@ -109,6 +109,14 @@ export default function VideoPage() {
     mutationFn: () => postComment(id, comment),
     onSuccess: () => { setComment(""); qc.invalidateQueries({ queryKey: ["comments", id] }); },
   });
+  const subscribeMut = useMutation({
+    mutationFn: () => subscribeToChannel(video?.creator?.id),
+    onSuccess: (data) => {
+      toast.success(data?.subscribed ? "Subscribed!" : "Unsubscribed");
+      qc.invalidateQueries({ queryKey: ["video", id] });
+    },
+    onError: () => toast.error("Sign in to subscribe"),
+  });
 
   const video = apiVideo ?? (isDemo ? DEMO_VIDEOS[id] : null);
   const suggested = (suggestedData?.videos ?? Object.values(DEMO_VIDEOS)).filter((v: any) => v.id !== id).slice(0, 12);
@@ -169,6 +177,7 @@ export default function VideoPage() {
                 style={{ width: "100%", height: "100%", display: "block", "--media-object-fit": "cover" } as any}
                 accentColor="#53FC18"
                 streamType="on-demand"
+                title={video.title}
               />
             </div>
 
@@ -219,10 +228,11 @@ export default function VideoPage() {
                   <Share2 size={14} /> Share
                 </button>
                 <button
+                  aria-label="Report video"
                   className="w-9 h-9 rounded-full flex items-center justify-center transition-colors"
-                  style={{background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "#717171"}}
+                  style={{background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "#999999"}}
                 >
-                  <Flag size={13} />
+                  <Flag size={13} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -238,7 +248,7 @@ export default function VideoPage() {
                   style={{background: "linear-gradient(135deg, #53FC18, #2d8a0e)"}}
                 >
                   {video.creator?.avatar
-                    ? <Image src={video.creator.avatar} alt="" width={44} height={44} className="rounded-full object-cover w-11 h-11" />
+                    ? <Image src={video.creator.avatar} alt={`${video.creator.display_name} avatar`} width={44} height={44} className="rounded-full object-cover w-11 h-11" />
                     : initials}
                 </div>
               </Link>
@@ -253,7 +263,9 @@ export default function VideoPage() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold text-black transition-all"
+                  onClick={() => !isDemo && subscribeMut.mutate()}
+                  disabled={subscribeMut.isPending}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold text-black transition-all disabled:opacity-60"
                   style={{background: "#f1f1f1"}}
                 >
                   <Bell size={12} /> Subscribe
@@ -294,15 +306,18 @@ export default function VideoPage() {
             {/* Description */}
             {video.description && (
               <div
-                className="rounded-2xl p-4 mb-4 cursor-pointer transition-all"
+                className="rounded-2xl p-4 mb-4 transition-all"
                 style={{background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)"}}
-                onClick={() => setDescExpanded(!descExpanded)}
               >
                 <p className={`text-sm text-yt-sub leading-relaxed whitespace-pre-wrap ${!descExpanded ? "line-clamp-2" : ""}`}>
                   {video.description}
                 </p>
-                <button className="flex items-center gap-1 mt-2 text-xs text-yt-text font-semibold">
-                  {descExpanded ? <><ChevronUp size={12} /> Show less</> : <><ChevronDown size={12} /> Show more</>}
+                <button
+                  onClick={() => setDescExpanded(!descExpanded)}
+                  aria-expanded={descExpanded}
+                  className="flex items-center gap-1 mt-2 text-xs text-yt-text font-semibold"
+                >
+                  {descExpanded ? <><ChevronUp size={12} aria-hidden="true" /> Show less</> : <><ChevronDown size={12} aria-hidden="true" /> Show more</>}
                 </button>
               </div>
             )}
@@ -336,15 +351,17 @@ export default function VideoPage() {
                   style={{background: "linear-gradient(135deg, #53FC18, #2d8a0e)"}}
                 >
                   {user?.imageUrl
-                    ? <Image src={user.imageUrl} alt="" width={36} height={36} className="rounded-full object-cover w-9 h-9" />
+                    ? <Image src={user.imageUrl} alt="Your avatar" width={36} height={36} className="rounded-full object-cover w-9 h-9" />
                     : (user?.firstName?.[0] ?? user?.username?.[0] ?? "?")}
                 </div>
                 <div className="flex-1">
+                  <label htmlFor="comment-input" className="sr-only">Add a comment</label>
                   <input
+                    id="comment-input"
                     type="text"
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && comment.trim() && commentMut.mutate()}
+                    onKeyDown={(e) => e.key === "Enter" && comment.trim() && !isDemo && commentMut.mutate()}
                     placeholder="Add a comment..."
                     className="w-full bg-transparent text-sm text-yt-text placeholder:text-yt-faint outline-none pb-2 transition-colors"
                     style={{borderBottom: "2px solid rgba(255,255,255,0.1)"}}
@@ -357,8 +374,8 @@ export default function VideoPage() {
                         Cancel
                       </button>
                       <button
-                        onClick={() => commentMut.mutate()}
-                        disabled={!comment.trim() || commentMut.isPending}
+                        onClick={() => !isDemo && commentMut.mutate()}
+                        disabled={!comment.trim() || commentMut.isPending || isDemo}
                         className="flex items-center gap-1.5 px-4 py-1.5 text-sm font-bold text-black rounded-full disabled:opacity-40 transition-all"
                         style={{background: "linear-gradient(135deg, #53FC18, #3dd10e)"}}
                       >
@@ -377,7 +394,7 @@ export default function VideoPage() {
                       style={{background: "rgba(83,252,24,0.15)", color: "#53FC18", border: "1px solid rgba(83,252,24,0.2)"}}
                     >
                       {c.user?.avatar
-                        ? <Image src={c.user.avatar} alt="" width={32} height={32} className="rounded-full object-cover" />
+                        ? <Image src={c.user.avatar} alt={`${c.user.display_name} avatar`} width={32} height={32} className="rounded-full object-cover" />
                         : c.user?.display_name?.[0]}
                     </div>
                     <div>

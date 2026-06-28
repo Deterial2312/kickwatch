@@ -133,7 +133,7 @@ export default function SponsorshipsPage() {
             <div key={c.id} className="rounded-xl p-5 transition-all hover:border-yellow-400/30 group" style={{background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)"}}>
               <div className="flex items-center gap-3 mb-3">
                 {c.avatar ? (
-                  <Image src={c.avatar} alt="" width={48} height={48} className="rounded-full object-cover w-12 h-12" />
+                  <Image src={c.avatar} alt={`${c.display_name} avatar`} width={48} height={48} className="rounded-full object-cover w-12 h-12" />
                 ) : (
                   <div className="w-12 h-12 rounded-full flex items-center justify-center font-black text-xl text-black" style={{background:"linear-gradient(135deg,#53FC18,#2d8a0e)"}}>
                     {c.display_name?.[0]}

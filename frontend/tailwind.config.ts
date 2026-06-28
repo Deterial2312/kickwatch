@@ -16,7 +16,7 @@ const config: Config = {
           border:  "#3d3d3d",
           text:    "#f1f1f1",
           sub:     "#aaaaaa",
-          faint:   "#717171",
+          faint:   "#999999",
           green:   "#53FC18",
           gdark:   "#2d8a0e",
         },

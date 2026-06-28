@@ -45,10 +45,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <html lang="en">
         <body>
           <ReactQueryProvider>
+            <a href="#main-content" className="skip-link">Skip to main content</a>
             <Navbar />
             <div className="flex pt-14">
               <Sidebar />
-              <main className="flex-1 min-w-0 min-h-[calc(100vh-56px)] pb-16 md:pb-0">
+              <main id="main-content" className="flex-1 min-w-0 min-h-[calc(100vh-56px)] pb-16 md:pb-0">
                 {children}
               </main>
             </div>

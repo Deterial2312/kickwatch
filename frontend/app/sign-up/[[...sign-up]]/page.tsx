@@ -68,7 +68,7 @@ export default function SignUpPage() {
             },
           }}
         />
-        <p className="mt-6 text-xs text-center" style={{color:"#717171"}}>
+        <p className="mt-6 text-xs text-center" style={{color:"#999999"}}>
           Already have an account?{" "}
           <Link href="/sign-in" className="font-semibold hover:underline" style={{color:"#53FC18"}}>Sign in</Link>
         </p>

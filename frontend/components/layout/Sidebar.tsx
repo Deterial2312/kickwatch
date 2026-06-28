@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import clsx from "clsx";
+import { Suspense } from "react";
 import {
   Home, Flame, Clapperboard, Dices, Trophy, BookOpen,
-  Zap, LayoutGrid, Briefcase, ShieldCheck, History, ThumbsUp, Crown, Upload,
+  Zap, Briefcase, ShieldCheck, History, ThumbsUp, Crown, Upload,
 } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
 
@@ -19,19 +20,27 @@ const main = [
 ];
 
 const you = [
-  { href: "/upload",   label: "Upload",        icon: Upload },
-  { href: "/history",  label: "History",        icon: History },
-  { href: "/liked",    label: "Liked Videos",   icon: ThumbsUp },
-  { href: "/upload",   label: "Your Videos",    icon: LayoutGrid },
+  { href: "/upload",  label: "Upload",       icon: Upload },
+  { href: "/history", label: "History",      icon: History },
+  { href: "/liked",   label: "Liked Videos", icon: ThumbsUp },
 ];
 
 const more = [
   { href: "/sponsorships", label: "Sponsorships", icon: Briefcase },
 ];
 
-function NavItem({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType }) {
+function NavItemInner({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType }) {
   const pathname = usePathname();
-  const active = pathname === href || (href !== "/" && pathname.startsWith(href.split("?")[0]));
+  const searchParams = useSearchParams();
+
+  let active: boolean;
+  if (href.includes("?")) {
+    const [hrefPath, hrefQuery] = href.split("?");
+    const currentQuery = searchParams.toString();
+    active = pathname === hrefPath && currentQuery === hrefQuery;
+  } else {
+    active = pathname === href || (href !== "/" && pathname.startsWith(href));
+  }
   return (
     <Link
       href={href}
@@ -45,6 +54,19 @@ function NavItem({ href, label, icon: Icon }: { href: string; label: string; ico
       <Icon size={20} className={active ? "text-yt-green" : "text-yt-sub"} />
       {label}
     </Link>
+  );
+}
+
+function NavItem(props: { href: string; label: string; icon: React.ElementType }) {
+  return (
+    <Suspense fallback={
+      <Link href={props.href} className="flex items-center gap-4 px-3 py-2.5 rounded-xl text-sm text-yt-text hover:bg-yt-hover transition-all">
+        <props.icon size={20} className="text-yt-sub" />
+        {props.label}
+      </Link>
+    }>
+      <NavItemInner {...props} />
+    </Suspense>
   );
 }
 

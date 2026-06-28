@@ -23,12 +23,14 @@ export default function CategoryFilter({ active, onChange }: { active: string; o
           <button
             key={label}
             onClick={() => onChange(label === "All" ? "" : label)}
+            aria-label={`Filter by ${label}`}
+            aria-pressed={on}
             className="shrink-0 h-8 px-3 rounded-lg text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-1.5"
             style={on
               ? {background:"#f1f1f1", color:"#0f0f0f"}
               : {background:"rgba(255,255,255,0.08)", color:"#f1f1f1", border:"1px solid rgba(255,255,255,0.06)"}}
           >
-            <span className="text-xs">{emoji}</span>
+            <span className="text-xs" aria-hidden="true">{emoji}</span>
             {label}
           </button>
         );

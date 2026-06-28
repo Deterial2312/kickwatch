@@ -93,7 +93,7 @@ export default function SubscribePage() {
             { icon: <Zap size={13} />, label: "Instant access" },
             { icon: <Star size={13} />, label: "Cancel anytime" },
           ].map(({ icon, label }) => (
-            <div key={label} className="flex items-center gap-1.5" style={{color:"#717171"}}>
+            <div key={label} className="flex items-center gap-1.5" style={{color:"#999999"}}>
               {icon} {label}
             </div>
           ))}

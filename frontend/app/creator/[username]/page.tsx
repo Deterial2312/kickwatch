@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { getChannel, getChannelVideos, subscribeToChannel } from "@/lib/api";
+import { getChannel, getChannelVideos, getClips, subscribeToChannel } from "@/lib/api";
 import VideoCard from "@/components/ui/VideoCard";
 import { CheckCircle, ExternalLink, Users, Play, Eye, Bell, Star } from "lucide-react";
 import toast from "react-hot-toast";
@@ -25,10 +25,18 @@ export default function CreatorPage() {
     queryFn: () => getChannelVideos(username),
     enabled: !!channel,
   });
+  const { data: clipsData } = useQuery({
+    queryKey: ["channel-clips", channel?.id],
+    queryFn: () => getClips({ creator_id: channel.id }),
+    enabled: !!channel?.id,
+  });
 
   const subscribeMut = useMutation({
     mutationFn: () => subscribeToChannel(channel.id),
-    onSuccess: () => { toast.success("Subscribed!"); qc.invalidateQueries({ queryKey: ["channel", username] }); },
+    onSuccess: (data) => {
+      toast.success(data?.subscribed ? "Subscribed!" : "Unsubscribed");
+      qc.invalidateQueries({ queryKey: ["channel", username] });
+    },
   });
 
   if (isLoading) return (
@@ -54,6 +62,7 @@ export default function CreatorPage() {
   ];
 
   const allVideos = videosData?.videos ?? [];
+  const allClips = clipsData?.clips ?? [];
 
   return (
     <div className="min-h-screen bg-yt-bg">
@@ -75,7 +84,7 @@ export default function CreatorPage() {
             {channel.avatar ? (
               <Image
                 src={channel.avatar}
-                alt=""
+                alt={`${channel.display_name} avatar`}
                 width={96}
                 height={96}
                 className="rounded-full w-24 h-24 object-cover"
@@ -127,11 +136,13 @@ export default function CreatorPage() {
             )}
             <button
               onClick={() => subscribeMut.mutate()}
-              disabled={channel.is_subscribed}
+              disabled={subscribeMut.isPending}
               className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold rounded-full transition-all disabled:opacity-60"
-              style={{background: "#f1f1f1", color: "#0f0f0f"}}
+              style={channel.is_subscribed
+                ? {background: "rgba(83,252,24,0.12)", color: "#53FC18", border: "1px solid rgba(83,252,24,0.4)"}
+                : {background: "#f1f1f1", color: "#0f0f0f"}}
             >
-              <Bell size={13} /> {channel.is_subscribed ? "Subscribed" : "Subscribe"}
+              <Bell size={13} /> {channel.is_subscribed ? "Subscribed ✓" : "Subscribe"}
             </button>
             <Link
               href={`/subscribe/${channel.id}`}
@@ -189,8 +200,20 @@ export default function CreatorPage() {
         {/* Clips tab */}
         {activeTab === "Clips" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8 pb-12">
-            {allVideos.filter((v: any) => v.is_clip).length > 0
-              ? allVideos.filter((v: any) => v.is_clip).map((v: any) => <VideoCard key={v.id} {...v} creator={channel} />)
+            {allClips.length > 0
+              ? allClips.map((c: any) => (
+                  <VideoCard
+                    key={c.id}
+                    id={c.id}
+                    title={c.title}
+                    mux_playback_id={c.mux_playback_id}
+                    views={c.views}
+                    duration={c.duration}
+                    category={c.category}
+                    created_at={c.created_at}
+                    creator={c.creator ?? channel}
+                  />
+                ))
               : <p className="text-yt-sub col-span-4 py-16 text-center text-base">No clips yet.</p>
             }
           </div>

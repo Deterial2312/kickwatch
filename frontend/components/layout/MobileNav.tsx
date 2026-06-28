@@ -30,7 +30,8 @@ export default function MobileNav() {
               key={href}
               href={href}
               className="flex-1 flex flex-col items-center gap-1 py-3 transition-all"
-              style={active ? {color:"#53FC18"} : {color:"#717171"}}
+              aria-current={active ? "page" : undefined}
+              style={active ? {color:"#53FC18"} : {color:"#999999"}}
             >
               <Icon size={22} strokeWidth={active ? 2.5 : 1.5} style={isPremium && !active ? {color:"#eab308"} : undefined} />
               <span className="text-[10px] font-semibold leading-none" style={isPremium && !active ? {color:"#eab308"} : undefined}>

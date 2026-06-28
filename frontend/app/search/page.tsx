@@ -1,17 +1,59 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { search, getVideos } from "@/lib/api";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { search, getVideos, subscribeToChannel } from "@/lib/api";
 import VideoCard from "@/components/ui/VideoCard";
 import Link from "next/link";
 import Image from "next/image";
-import { CheckCircle, Search as SearchIcon, Users, Flame, Star, Zap } from "lucide-react";
+import { CheckCircle, Search as SearchIcon, Users, Flame, Star, Zap, Bell } from "lucide-react";
 import { Suspense } from "react";
+import toast from "react-hot-toast";
 
 const CATEGORIES = [
   "Slots","Sports Betting","Poker","Crash Games","Blackjack",
   "Roulette","Live Casino","Baccarat","Big Wins","High Rollers",
 ];
+
+function CreatorCard({ c }: { c: any }) {
+  const qc = useQueryClient();
+  const subscribeMut = useMutation({
+    mutationFn: () => subscribeToChannel(c.id),
+    onSuccess: (data) => {
+      toast.success(data?.subscribed ? "Subscribed!" : "Unsubscribed");
+      qc.invalidateQueries({ queryKey: ["search"] });
+    },
+    onError: () => toast.error("Sign in to subscribe"),
+  });
+
+  return (
+    <Link key={c.id} href={`/creator/${c.username}`}
+      className="flex items-center gap-4 p-4 rounded-xl transition-all hover:border-yt-green/30"
+      style={{background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)"}}>
+      {c.avatar ? (
+        <Image src={c.avatar} alt={`${c.display_name} avatar`} width={56} height={56} className="rounded-full object-cover w-14 h-14" />
+      ) : (
+        <div className="w-14 h-14 rounded-full flex items-center justify-center font-black text-xl text-black" style={{background:"linear-gradient(135deg,#53FC18,#2d8a0e)"}}>
+          {c.display_name?.[0]}
+        </div>
+      )}
+      <div className="flex-1">
+        <div className="flex items-center gap-1.5 mb-0.5">
+          <p className="font-bold text-yt-text">{c.display_name}</p>
+          {c.is_verified && <CheckCircle size={13} className="text-yt-green" />}
+        </div>
+        <p className="text-sm text-yt-sub">@{c.username} · {(c.subscriber_count || 0).toLocaleString()} subscribers</p>
+      </div>
+      <button
+        onClick={(e) => { e.preventDefault(); subscribeMut.mutate(); }}
+        disabled={subscribeMut.isPending}
+        className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold text-black shrink-0 transition-all hover:opacity-90 disabled:opacity-50"
+        style={{background:"#f1f1f1"}}
+      >
+        <Bell size={12} /> Subscribe
+      </button>
+    </Link>
+  );
+}
 
 function Results() {
   const params = useSearchParams();
@@ -113,29 +155,7 @@ function Results() {
             <Users size={14} /> Channels
           </h2>
           <div className="flex flex-col gap-2">
-            {creators.map((c: any) => (
-              <Link key={c.id} href={`/creator/${c.username}`}
-                className="flex items-center gap-4 p-4 rounded-xl transition-all hover:border-yt-green/30"
-                style={{background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)"}}>
-                {c.avatar ? (
-                  <Image src={c.avatar} alt="" width={56} height={56} className="rounded-full object-cover w-14 h-14" />
-                ) : (
-                  <div className="w-14 h-14 rounded-full flex items-center justify-center font-black text-xl text-black" style={{background:"linear-gradient(135deg,#53FC18,#2d8a0e)"}}>
-                    {c.display_name?.[0]}
-                  </div>
-                )}
-                <div className="flex-1">
-                  <div className="flex items-center gap-1.5 mb-0.5">
-                    <p className="font-bold text-yt-text">{c.display_name}</p>
-                    {c.is_verified && <CheckCircle size={13} className="text-yt-green" />}
-                  </div>
-                  <p className="text-sm text-yt-sub">@{c.username} · {(c.subscriber_count || 0).toLocaleString()} subscribers</p>
-                </div>
-                <span className="px-4 py-2 rounded-full text-sm font-bold text-black shrink-0 transition-all hover:opacity-90" style={{background:"#f1f1f1"}}>
-                  Subscribe
-                </span>
-              </Link>
-            ))}
+            {creators.map((c: any) => <CreatorCard key={c.id} c={c} />)}
           </div>
         </div>
       )}

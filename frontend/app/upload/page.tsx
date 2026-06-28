@@ -234,8 +234,9 @@ export default function UploadPage() {
 
           {/* Title */}
           <div>
-            <label className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Title *</label>
+            <label htmlFor="upload-title" className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Title *</label>
             <input
+              id="upload-title"
               required
               value={title}
               onChange={e => setTitle(e.target.value)}
@@ -250,8 +251,9 @@ export default function UploadPage() {
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Description</label>
+            <label htmlFor="upload-description" className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Description</label>
             <textarea
+              id="upload-description"
               rows={3}
               value={description}
               onChange={e => setDescription(e.target.value)}
@@ -265,8 +267,9 @@ export default function UploadPage() {
 
           {/* Category */}
           <div>
-            <label className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Category</label>
+            <label htmlFor="upload-category" className="block text-xs font-bold text-yt-sub uppercase tracking-widest mb-2">Category</label>
             <select
+              id="upload-category"
               value={category}
               onChange={e => setCategory(e.target.value)}
               className="w-full px-4 py-3 text-sm"
@@ -289,8 +292,8 @@ export default function UploadPage() {
                 <span key={t} className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold"
                   style={{background:"rgba(83,252,24,0.12)", color:"#53FC18", border:"1px solid rgba(83,252,24,0.25)"}}>
                   #{t}
-                  <button type="button" onClick={() => removeTag(t)} className="ml-0.5 opacity-70 hover:opacity-100">
-                    <X size={10} />
+                  <button type="button" onClick={() => removeTag(t)} aria-label={`Remove tag ${t}`} className="ml-0.5 opacity-70 hover:opacity-100">
+                    <X size={10} aria-hidden="true" />
                   </button>
                 </span>
               ))}
@@ -313,7 +316,7 @@ export default function UploadPage() {
                   type="button"
                   onClick={() => addTag(t)}
                   className="px-2.5 py-1 rounded-full text-xs transition-all hover:opacity-80"
-                  style={{background:"rgba(255,255,255,0.05)", color:"#717171", border:"1px solid rgba(255,255,255,0.08)"}}
+                  style={{background:"rgba(255,255,255,0.05)", color:"#999999", border:"1px solid rgba(255,255,255,0.08)"}}
                 >
                   +#{t}
                 </button>

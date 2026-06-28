@@ -156,10 +156,11 @@ function HeroBanner({ video }: { video: any }) {
 export default function HomePage() {
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState("trending");
+  const [page, setPage] = useState(1);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["videos", category, sort],
-    queryFn: () => getVideos({ category, sort }),
+    queryKey: ["videos", category, sort, page],
+    queryFn: () => getVideos({ category, sort, page: String(page) }),
     retry: false,
   });
 
@@ -170,20 +171,26 @@ export default function HomePage() {
     <div className="flex flex-col min-h-screen">
       {/* Category chips + sort */}
       <div className="sticky top-14 z-40 border-b border-yt-border px-4 py-2.5 flex items-center gap-3" style={{background:"rgba(15,15,15,0.95)", backdropFilter:"blur(12px)"}}>
-        <CategoryFilter active={category} onChange={setCategory} />
+        <CategoryFilter active={category} onChange={(c) => { setCategory(c); setPage(1); }} />
         <div className="shrink-0 flex items-center gap-1 ml-auto">
-          {(["trending","new","top"] as const).map(s => (
-            <button
-              key={s}
-              onClick={() => setSort(s)}
-              className="px-3 py-1.5 rounded-full text-xs font-bold capitalize transition-all"
-              style={sort === s
-                ? {background:"rgba(83,252,24,0.15)", color:"#53FC18", border:"1px solid rgba(83,252,24,0.35)"}
-                : {background:"rgba(255,255,255,0.05)", color:"#aaa", border:"1px solid rgba(255,255,255,0.08)"}}
-            >
-              {s === "trending" ? "🔥 Hot" : s === "new" ? "✨ New" : "👑 Top"}
-            </button>
-          ))}
+          {(["trending","new","top"] as const).map(s => {
+            const labels = { trending: "Hot", new: "New", top: "Top" };
+            const icons = { trending: "🔥", new: "✨", top: "👑" };
+            return (
+              <button
+                key={s}
+                onClick={() => { setSort(s); setPage(1); }}
+                aria-label={`Sort by ${labels[s]}`}
+                aria-pressed={sort === s}
+                className="px-3 py-1.5 rounded-full text-xs font-bold capitalize transition-all"
+                style={sort === s
+                  ? {background:"rgba(83,252,24,0.15)", color:"#53FC18", border:"1px solid rgba(83,252,24,0.35)"}
+                  : {background:"rgba(255,255,255,0.05)", color:"#aaa", border:"1px solid rgba(255,255,255,0.08)"}}
+              >
+                <span aria-hidden="true">{icons[s]}</span> {labels[s]}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -242,6 +249,19 @@ export default function HomePage() {
             <Link href="/upload" className="flex items-center gap-2 px-4 py-2 rounded-full bg-yt-green text-[#0f0f0f] text-sm font-bold hover:opacity-90 transition-opacity">
               Be the first to upload
             </Link>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!isLoading && data?.has_more && (
+          <div className="flex justify-center mt-8">
+            <button
+              onClick={() => setPage(p => p + 1)}
+              className="px-8 py-3 rounded-full text-sm font-bold transition-all hover:scale-105"
+              style={{background:"rgba(255,255,255,0.06)", color:"#f1f1f1", border:"1px solid rgba(255,255,255,0.12)"}}
+            >
+              Load more
+            </button>
           </div>
         )}
 

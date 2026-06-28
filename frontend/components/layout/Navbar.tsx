@@ -19,24 +19,26 @@ export default function Navbar() {
   if (mobileSearch) {
     return (
       <header className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center px-2 gap-2" style={{background:"rgba(15,15,15,0.95)", backdropFilter:"blur(12px)", borderBottom:"1px solid rgba(255,255,255,0.06)"}}>
-        <button onClick={() => setMobileSearch(false)} className="p-2 rounded-full hover:bg-yt-hover">
-          <ChevronLeft size={20} className="text-yt-sub" />
+        <button onClick={() => setMobileSearch(false)} aria-label="Close search" className="p-2 rounded-full hover:bg-yt-hover">
+          <ChevronLeft size={20} className="text-yt-sub" aria-hidden="true" />
         </button>
-        <form onSubmit={submit} className="flex flex-1 items-center border border-yt-border rounded-full overflow-hidden">
+        <form onSubmit={submit} className="flex flex-1 items-center border border-yt-border rounded-full overflow-hidden" role="search">
+          <label htmlFor="mobile-search-input" className="sr-only">Search KickWatch</label>
           <input
+            id="mobile-search-input"
             autoFocus
             value={q}
             onChange={e => setQ(e.target.value)}
             placeholder="Search"
             className="flex-1 bg-yt-bg px-4 py-2 text-sm text-yt-text outline-none placeholder:text-yt-faint"
           />
-          {q && <button type="button" onClick={() => setQ("")} className="px-3"><X size={16} className="text-yt-sub" /></button>}
-          <button type="submit" className="px-4 py-2 bg-yt-surface border-l border-yt-border hover:bg-yt-hover transition-colors">
-            <Search size={16} className="text-yt-sub" />
+          {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="px-3"><X size={16} className="text-yt-sub" aria-hidden="true" /></button>}
+          <button type="submit" aria-label="Submit search" className="px-4 py-2 bg-yt-surface border-l border-yt-border hover:bg-yt-hover transition-colors">
+            <Search size={16} className="text-yt-sub" aria-hidden="true" />
           </button>
         </form>
-        <button className="p-2 rounded-full hover:bg-yt-hover">
-          <Mic size={20} className="text-yt-sub" />
+        <button aria-label="Search by voice" className="p-2 rounded-full hover:bg-yt-hover">
+          <Mic size={20} className="text-yt-sub" aria-hidden="true" />
         </button>
       </header>
     );
@@ -61,33 +63,35 @@ export default function Navbar() {
       </a>
 
       {/* Search — desktop */}
-      <form onSubmit={submit} className="flex-1 max-w-[600px] mx-auto hidden md:flex items-center gap-2">
+      <form onSubmit={submit} className="flex-1 max-w-[600px] mx-auto hidden md:flex items-center gap-2" role="search">
         <div className="flex flex-1 h-10 border border-yt-border rounded-full overflow-hidden focus-within:border-[#53FC18] transition-colors bg-yt-bg">
+          <label htmlFor="desktop-search-input" className="sr-only">Search KickWatch</label>
           <input
+            id="desktop-search-input"
             value={q}
             onChange={e => setQ(e.target.value)}
             placeholder="Search"
             className="flex-1 px-5 text-sm text-yt-text bg-transparent outline-none placeholder:text-yt-faint"
           />
           {q && (
-            <button type="button" onClick={() => setQ("")} className="px-2">
-              <X size={16} className="text-yt-sub" />
+            <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="px-2">
+              <X size={16} className="text-yt-sub" aria-hidden="true" />
             </button>
           )}
-          <button type="submit" className="w-16 bg-yt-surface border-l border-yt-border hover:bg-yt-hover transition-colors flex items-center justify-center shrink-0">
-            <Search size={18} className="text-yt-sub" />
+          <button type="submit" aria-label="Submit search" className="w-16 bg-yt-surface border-l border-yt-border hover:bg-yt-hover transition-colors flex items-center justify-center shrink-0">
+            <Search size={18} className="text-yt-sub" aria-hidden="true" />
           </button>
         </div>
-        <button type="button" className="w-10 h-10 rounded-full bg-yt-surface border border-yt-border hover:bg-yt-hover flex items-center justify-center transition-colors">
-          <Mic size={18} className="text-yt-sub" />
+        <button type="button" aria-label="Search by voice" className="w-10 h-10 rounded-full bg-yt-surface border border-yt-border hover:bg-yt-hover flex items-center justify-center transition-colors">
+          <Mic size={18} className="text-yt-sub" aria-hidden="true" />
         </button>
       </form>
 
       {/* Right icons */}
       <div className="flex items-center gap-1 ml-auto">
         {/* Mobile search */}
-        <button onClick={() => setMobileSearch(true)} className="md:hidden w-10 h-10 rounded-full hover:bg-yt-hover flex items-center justify-center">
-          <Search size={20} className="text-yt-sub" />
+        <button onClick={() => setMobileSearch(true)} aria-label="Open search" className="md:hidden w-10 h-10 rounded-full hover:bg-yt-hover flex items-center justify-center">
+          <Search size={20} className="text-yt-sub" aria-hidden="true" />
         </button>
 
         {/* Go Premium */}
@@ -107,9 +111,9 @@ export default function Navbar() {
         )}
 
         {isSignedIn && (
-          <button className="relative w-10 h-10 rounded-full hover:bg-yt-hover flex items-center justify-center transition-colors">
-            <Bell size={20} className="text-yt-sub" />
-            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-yt-green" />
+          <button aria-label="Notifications" className="relative w-10 h-10 rounded-full hover:bg-yt-hover flex items-center justify-center transition-colors">
+            <Bell size={20} className="text-yt-sub" aria-hidden="true" />
+            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-yt-green" aria-label="New notifications" />
           </button>
         )}
 

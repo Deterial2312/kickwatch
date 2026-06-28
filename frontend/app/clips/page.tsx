@@ -1,8 +1,8 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import MuxPlayer from "@mux/mux-player-react";
-import { getClips, trackAffiliate } from "@/lib/api";
+import { getClips, trackAffiliate, likeClip } from "@/lib/api";
 import { Heart, Share2, ExternalLink, CheckCircle, ChevronUp, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -26,14 +26,16 @@ export default function ClipsPage() {
     <div className="-mx-4 -my-6 md:-mx-6">
       <div className="fixed right-4 top-1/2 -translate-y-1/2 z-40 flex flex-col gap-2">
         <button onClick={() => scrollTo(Math.max(0, activeIndex - 1))} disabled={activeIndex === 0}
+          aria-label="Previous clip"
           className="p-2 rounded-full text-white disabled:opacity-30 transition-all"
           style={{background:"rgba(255,255,255,0.1)",backdropFilter:"blur(8px)",border:"1px solid rgba(255,255,255,0.15)"}}>
-          <ChevronUp size={20} />
+          <ChevronUp size={20} aria-hidden="true" />
         </button>
         <button onClick={() => scrollTo(Math.min(clips.length - 1, activeIndex + 1))} disabled={activeIndex >= clips.length - 1}
+          aria-label="Next clip"
           className="p-2 rounded-full text-white disabled:opacity-30 transition-all"
           style={{background:"rgba(255,255,255,0.1)",backdropFilter:"blur(8px)",border:"1px solid rgba(255,255,255,0.15)"}}>
-          <ChevronDown size={20} />
+          <ChevronDown size={20} aria-hidden="true" />
         </button>
       </div>
       <div ref={feedRef} className="clips-feed"
@@ -58,6 +60,17 @@ export default function ClipsPage() {
 
 function ClipItem({ clip, isActive }: { clip: any; isActive: boolean }) {
   const isVertical = clip.aspect_ratio === "9:16";
+  const [liked, setLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(clip.likes ?? 0);
+
+  const likeMut = useMutation({
+    mutationFn: () => likeClip(clip.id),
+    onSuccess: (data) => {
+      setLiked(data.liked);
+      setLikeCount(data.likes);
+    },
+  });
+
   async function handleAffiliateClick() {
     if (!clip.affiliate_url) return;
     await trackAffiliate(clip.id);
@@ -70,25 +83,32 @@ function ClipItem({ clip, isActive }: { clip: any; isActive: boolean }) {
           style={{width:"100%",height:"100%"}} accentColor="#53FC18" />
       </div>
       <div className="absolute right-4 bottom-28 flex flex-col gap-4 items-center">
-        <button className="flex flex-col items-center gap-1.5 text-white">
-          <div className="p-3 rounded-full" style={{background:"rgba(255,255,255,0.12)",backdropFilter:"blur(8px)"}}>
-            <Heart size={22} />
+        <button
+          onClick={() => likeMut.mutate()}
+          aria-label={liked ? "Unlike clip" : "Like clip"}
+          aria-pressed={liked}
+          className="flex flex-col items-center gap-1.5"
+          style={{color: liked ? "#53FC18" : "white"}}
+        >
+          <div className="p-3 rounded-full" style={{background: liked ? "rgba(83,252,24,0.2)" : "rgba(255,255,255,0.12)",backdropFilter:"blur(8px)"}}>
+            <Heart size={22} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
           </div>
-          <span className="text-xs font-semibold">{(clip.likes ?? 0).toLocaleString()}</span>
+          <span className="text-xs font-semibold" aria-hidden="true">{likeCount.toLocaleString()}</span>
         </button>
         <button onClick={() => { navigator.clipboard.writeText(window.location.origin + "/clips#" + clip.id); toast.success("Link copied!"); }}
+          aria-label="Share clip"
           className="flex flex-col items-center gap-1.5 text-white">
           <div className="p-3 rounded-full" style={{background:"rgba(255,255,255,0.12)",backdropFilter:"blur(8px)"}}>
-            <Share2 size={22} />
+            <Share2 size={22} aria-hidden="true" />
           </div>
-          <span className="text-xs font-semibold">Share</span>
+          <span className="text-xs font-semibold" aria-hidden="true">Share</span>
         </button>
         {clip.affiliate_url && (
-          <button onClick={handleAffiliateClick} className="flex flex-col items-center gap-1.5" style={{color:"#eab308"}}>
+          <button onClick={handleAffiliateClick} aria-label="Play at casino partner" className="flex flex-col items-center gap-1.5" style={{color:"#eab308"}}>
             <div className="p-3 rounded-full" style={{background:"rgba(234,179,8,0.2)",backdropFilter:"blur(8px)"}}>
-              <ExternalLink size={22} />
+              <ExternalLink size={22} aria-hidden="true" />
             </div>
-            <span className="text-xs font-semibold">Play</span>
+            <span className="text-xs font-semibold" aria-hidden="true">Play</span>
           </button>
         )}
       </div>
@@ -96,7 +116,7 @@ function ClipItem({ clip, isActive }: { clip: any; isActive: boolean }) {
         style={{background:"linear-gradient(to top,rgba(0,0,0,0.85) 0%,transparent 100%)"}}>
         <Link href={`/creator/${clip.creator?.username}`} className="flex items-center gap-2.5 mb-2">
           {clip.creator?.avatar ? (
-            <Image src={clip.creator.avatar} alt="" width={36} height={36} className="rounded-full object-cover"
+            <Image src={clip.creator.avatar} alt={`${clip.creator.display_name} avatar`} width={36} height={36} className="rounded-full object-cover"
               style={{border:"2px solid #53FC18"}} />
           ) : (
             <div className="w-9 h-9 rounded-full flex items-center justify-center font-black text-black text-sm"
