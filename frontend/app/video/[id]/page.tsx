@@ -121,13 +121,13 @@ export default function VideoPage() {
 
   if (isLoading && !isDemo) return (
     <div className="max-w-[1600px] mx-auto px-4 py-6 animate-pulse">
-      <div className="flex gap-6">
+      <div className="flex flex-col lg:flex-row gap-6">
         <div className="flex-1 space-y-4">
           <div className="aspect-video rounded-xl bg-yt-surface" />
           <div className="h-7 bg-yt-surface rounded w-3/4" />
           <div className="h-4 bg-yt-surface rounded w-1/3" />
         </div>
-        <div className="w-[360px] shrink-0 space-y-3">
+        <div className="hidden lg:block w-[360px] shrink-0 space-y-3">
           {Array.from({length:5}).map((_,i) => (
             <div key={i} className="flex gap-3">
               <div className="w-[168px] aspect-video rounded-lg bg-yt-surface shrink-0" />
@@ -153,10 +153,10 @@ export default function VideoPage() {
   return (
     <div className="min-h-screen bg-yt-bg">
       <div className="max-w-[1600px] mx-auto px-4 md:px-6 py-4">
-        <div className="flex gap-6 items-start">
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
 
           {/* ── LEFT COLUMN ── */}
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 w-full">
 
             {/* Player — fills container, no black bars */}
             <div
@@ -186,12 +186,12 @@ export default function VideoPage() {
             )}
 
             {/* Title */}
-            <h1 className="text-xl md:text-2xl font-black text-yt-text leading-tight mt-2 mb-3 tracking-tight">
+            <h1 className="text-lg sm:text-xl md:text-2xl font-black text-yt-text leading-tight mt-2 mb-3 tracking-tight break-words">
               {video.title}
             </h1>
 
             {/* Stats row */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4" style={{borderBottom: "1px solid rgba(255,255,255,0.07)"}}>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4 pb-4" style={{borderBottom: "1px solid rgba(255,255,255,0.07)"}}>
               <div className="flex items-center gap-3 text-sm text-yt-sub">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Eye size={14} className="text-yt-faint" />
@@ -200,7 +200,7 @@ export default function VideoPage() {
                 <span className="text-yt-border">·</span>
                 <span>{formatDistanceToNow(new Date(video.created_at), { addSuffix: true })}</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   onClick={() => !isDemo && likeMut.mutate()}
                   className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-all duration-200"
@@ -219,7 +219,7 @@ export default function VideoPage() {
                   <Share2 size={14} /> Share
                 </button>
                 <button
-                  className="w-9 h-9 rounded-full flex items-center justify-center transition-colors"
+                  className="w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0"
                   style={{background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "#717171"}}
                 >
                   <Flag size={13} />
@@ -229,29 +229,31 @@ export default function VideoPage() {
 
             {/* Creator row + Subscribe */}
             <div
-              className="flex items-center gap-4 p-4 rounded-2xl mb-4"
+              className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl mb-4"
               style={{background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)"}}
             >
-              <Link href={`/creator/${video.creator?.username}`} className="shrink-0">
-                <div
-                  className="w-11 h-11 rounded-full flex items-center justify-center font-black text-lg text-black shrink-0"
-                  style={{background: "linear-gradient(135deg, #53FC18, #2d8a0e)"}}
-                >
-                  {video.creator?.avatar
-                    ? <Image src={video.creator.avatar} alt="" width={44} height={44} className="rounded-full object-cover w-11 h-11" />
-                    : initials}
-                </div>
-              </Link>
-              <div className="flex-1 min-w-0">
-                <Link href={`/creator/${video.creator?.username}`} className="flex items-center gap-1.5 w-fit">
-                  <span className="font-bold text-yt-text text-sm hover:text-yt-green transition-colors">
-                    {video.creator?.display_name}
-                  </span>
-                  {video.creator?.is_verified && <CheckCircle size={13} className="text-yt-green shrink-0" />}
+              <div className="flex items-center gap-4 min-w-0">
+                <Link href={`/creator/${video.creator?.username}`} className="shrink-0">
+                  <div
+                    className="w-11 h-11 rounded-full flex items-center justify-center font-black text-lg text-black shrink-0"
+                    style={{background: "linear-gradient(135deg, #53FC18, #2d8a0e)"}}
+                  >
+                    {video.creator?.avatar
+                      ? <Image src={video.creator.avatar} alt="" width={44} height={44} className="rounded-full object-cover w-11 h-11" />
+                      : initials}
+                  </div>
                 </Link>
-                <p className="text-xs text-yt-sub mt-0.5">{(video.creator?.subscriber_count || 0).toLocaleString()} subscribers</p>
+                <div className="flex-1 min-w-0">
+                  <Link href={`/creator/${video.creator?.username}`} className="flex items-center gap-1.5 w-fit">
+                    <span className="font-bold text-yt-text text-sm hover:text-yt-green transition-colors">
+                      {video.creator?.display_name}
+                    </span>
+                    {video.creator?.is_verified && <CheckCircle size={13} className="text-yt-green shrink-0" />}
+                  </Link>
+                  <p className="text-xs text-yt-sub mt-0.5">{(video.creator?.subscriber_count || 0).toLocaleString()} subscribers</p>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap sm:ml-auto">
                 <button
                   className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold text-black transition-all"
                   style={{background: "#f1f1f1"}}
@@ -391,10 +393,52 @@ export default function VideoPage() {
                 ))}
               </div>
             </div>
+
+            {/* ── MOBILE-ONLY — Recommended videos below comments ── */}
+            <div className="lg:hidden mt-8">
+              <h3 className="text-sm font-bold text-yt-sub uppercase tracking-wider mb-3">Recommended</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {suggested.map((v: any) => (
+                  <Link key={v.id} href={`/video/${v.id}`} className="flex gap-3 group">
+                    <div className="relative w-[168px] aspect-video rounded-lg overflow-hidden shrink-0 bg-black">
+                      {v.mux_playback_id ? (
+                        <img
+                          src={`https://image.mux.com/${v.mux_playback_id}/thumbnail.jpg?width=336&height=189&fit_mode=smartcrop`}
+                          alt={v.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-yt-surface" />
+                      )}
+                      {v.duration > 0 && (
+                        <span
+                          className="absolute bottom-1 right-1 text-[10px] font-bold px-1.5 py-0.5 rounded"
+                          style={{background: "rgba(0,0,0,0.85)", color: "#fff"}}
+                        >
+                          {fmtDur(v.duration)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0 pt-0.5">
+                      <p className="text-sm font-semibold text-yt-text line-clamp-2 leading-snug group-hover:text-yt-green transition-colors mb-1">
+                        {v.title}
+                      </p>
+                      <p className="text-xs text-yt-sub flex items-center gap-1">
+                        {v.creator?.display_name}
+                        {v.creator?.is_verified && <CheckCircle size={10} className="text-yt-green" />}
+                      </p>
+                      <p className="text-xs text-yt-faint mt-0.5">
+                        {fmtViews(v.views || 0)} views
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
 
-          {/* ── RIGHT COLUMN — Suggested Videos ── */}
-          <div className="w-[360px] shrink-0 sticky top-20 self-start max-h-[calc(100vh-6rem)] overflow-y-auto pr-1">
+          {/* ── RIGHT COLUMN — Suggested Videos (desktop/tablet only) ── */}
+          <div className="hidden lg:block w-[360px] shrink-0 sticky top-20 self-start max-h-[calc(100vh-6rem)] overflow-y-auto pr-1">
             {/* Kick.com banner */}
             <a
               href="https://kick.com"

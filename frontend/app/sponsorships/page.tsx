@@ -10,16 +10,16 @@ export default function SponsorshipsPage() {
   return (
     <div className="px-4 md:px-8 py-6 max-w-[1400px] mx-auto">
       {/* Hero */}
-      <div className="relative rounded-2xl overflow-hidden mb-8 border border-yt-border bg-gradient-to-br from-[#1a1500] to-yt-surface p-8">
+      <div className="relative rounded-2xl overflow-hidden mb-8 border border-yt-border bg-gradient-to-br from-[#1a1500] to-yt-surface p-5 sm:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,215,0,0.1),transparent_60%)]" />
         <div className="relative z-10 max-w-xl">
           <div className="flex items-center gap-2 mb-3">
             <Briefcase size={16} className="text-yellow-400" />
             <span className="text-yellow-400 text-xs font-bold uppercase tracking-widest">Sponsorship Marketplace</span>
           </div>
-          <h1 className="text-3xl font-black mb-2">Connect Brands with <span className="text-yellow-400">Top Creators</span></h1>
+          <h1 className="text-2xl sm:text-3xl font-black mb-2">Connect Brands with <span className="text-yellow-400">Top Creators</span></h1>
           <p className="text-yt-sub mb-5">The world's largest marketplace for gambling content sponsorships. Browse verified streamers and reach millions of engaged viewers.</p>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button className="px-5 py-2.5 bg-yellow-400 text-black font-bold rounded-full hover:bg-yellow-400/80 transition-colors text-sm">
               List a Deal
             </button>
@@ -31,7 +31,7 @@ export default function SponsorshipsPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-8">
         {[
           { label: "Verified Creators", value: "500+", icon: <Star size={18} className="text-yellow-400" /> },
           { label: "Monthly Views", value: "120M+", icon: <Eye size={18} className="text-yt-green" /> },
@@ -69,7 +69,7 @@ export default function SponsorshipsPage() {
                 {c.avatar ? (
                   <Image src={c.avatar} alt="" width={52} height={52} className="rounded-full object-cover" />
                 ) : (
-                  <div className="w-13 h-13 rounded-full bg-yt-green flex items-center justify-center text-black font-black text-xl w-12 h-12">{c.display_name?.[0]}</div>
+                  <div className="w-12 h-12 rounded-full bg-yt-green flex items-center justify-center text-black font-black text-xl">{c.display_name?.[0]}</div>
                 )}
                 <div>
                   <div className="flex items-center gap-1">

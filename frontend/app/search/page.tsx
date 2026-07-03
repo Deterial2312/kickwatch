@@ -60,13 +60,13 @@ function Results() {
                 ) : (
                   <div className="w-16 h-16 rounded-full bg-yt-green flex items-center justify-center text-black font-black text-2xl">{c.display_name?.[0]}</div>
                 )}
-                <div>
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 mb-0.5">
-                    <p className="font-bold text-yt-text">{c.display_name}</p>
-                    {c.is_verified && <CheckCircle size={14} className="text-yt-green" />}
+                    <p className="font-bold text-yt-text truncate">{c.display_name}</p>
+                    {c.is_verified && <CheckCircle size={14} className="text-yt-green shrink-0" />}
                   </div>
-                  <p className="text-sm text-yt-sub">@{c.username}</p>
-                  <p className="text-xs text-yt-sub mt-0.5">{(c.subscriber_count || 0).toLocaleString()} subscribers</p>
+                  <p className="text-sm text-yt-sub truncate">@{c.username}</p>
+                  <p className="text-xs text-yt-sub mt-0.5 truncate">{(c.subscriber_count || 0).toLocaleString()} subscribers</p>
                 </div>
                 <button className="ml-auto px-4 py-1.5 bg-yt-text text-yt-bg text-sm font-bold rounded-full hover:bg-yt-text/80 transition-colors shrink-0">
                   Subscribe
